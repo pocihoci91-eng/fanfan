@@ -4658,3 +4658,20 @@ dialog {
   object-fit: contain;
   pointer-events: none;
 }
+
+.measure-reuse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--sub);
+  padding: 3px 0 0;
+}
+.measure-reuse .textlink {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 0 2px;
+}
+.measure-reuse + .body-subtitle {
+  margin-top: 5px;
+}
