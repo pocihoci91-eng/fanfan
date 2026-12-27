@@ -8,7 +8,8 @@ ort.env.logLevel = "error";
 const sessions = new Map();
 async function load(model) {
   if (sessions.has(model)) return sessions.get(model);
-  if (!["pose", "parser", "u2netp", "detect", "recognize"].includes(model)) throw new Error("unknown model");
+  if (!["pose", "yunet", "parser", "u2netp", "detect", "recognize"].includes(model))
+    throw new Error("unknown model");
   const session = await ort.InferenceSession.create("./" + model + ".onnx", {
     executionProviders: ["wasm"],
     graphOptimizationLevel: "all",
@@ -86,6 +87,59 @@ async function ocr(model, width, height, count, data, session) {
   x.dispose?.();
   return out;
 }
+// YuNet returns boxes and five 2-D landmarks only. No feature vectors,
+// recognition or remote photo service. This model uses unnormalised BGR.
+async function faces(data, size, session) {
+  const n = size * size,
+    bgr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    bgr[i] = data[4 * i + 2];
+    bgr[i + n] = data[4 * i + 1];
+    bgr[i + 2 * n] = data[4 * i];
+  }
+  const input = new ort.Tensor("float32", bgr, [1, 3, size, size]);
+  const result = await session.run({ [session.inputNames[0]]: input });
+  const list = [];
+  try {
+    for (const stride of [8, 16, 32]) {
+      const cls = result["cls_" + stride].data,
+        obj = result["obj_" + stride].data;
+      const boxes = result["bbox_" + stride].data,
+        marks = result["kps_" + stride].data;
+      const dim = size / stride;
+      for (let i = 0; i < dim * dim; i++) {
+        const score = Math.sqrt(Math.min(1, Math.max(0, cls[i])) * Math.min(1, Math.max(0, obj[i])));
+        if (score < 0.48) continue;
+        const x = i % dim,
+          y = Math.floor(i / dim);
+        const cx = (x + boxes[i * 4]) * stride,
+          cy = (y + boxes[i * 4 + 1]) * stride;
+        const w = Math.exp(boxes[i * 4 + 2]) * stride,
+          h = Math.exp(boxes[i * 4 + 3]) * stride;
+        const pts = Array.from({ length: 5 }, (_, j) => ({
+          x: (x + marks[i * 10 + 2 * j]) * stride,
+          y: (y + marks[i * 10 + 2 * j + 1]) * stride,
+          c: score,
+        }));
+        if (w >= 9 && h >= 12 && w <= size && h <= size * 1.21) list.push({ cx, cy, w, h, pts, score });
+      }
+    }
+  } finally {
+    input.dispose?.();
+    for (const a of Object.values(result)) a.dispose?.();
+  }
+  const keep = [];
+  for (const f of list.sort((a, b) => b.score - a.score)) {
+    if (
+      !keep.some(
+        (k) => Math.abs(k.cx - f.cx) < (k.w + f.w) * 0.42 && Math.abs(k.cy - f.cy) < (k.h + f.h) * 0.42,
+      )
+    )
+      keep.push(f);
+    if (keep.length === 6) break;
+  }
+  return keep;
+}
 let queue = Promise.resolve();
 self.onmessage = (ev) => {
   const { id, model, bytes, size } = ev.data;
@@ -97,6 +151,11 @@ self.onmessage = (ev) => {
         const { width, height, count } = ev.data,
           out = await ocr(model, width, height, count, data, session);
         self.postMessage({ id, values: out }, out.a ? [out.a.buffer] : []);
+        return;
+      }
+      if (model === "yunet") {
+        const located = await faces(data, size, session);
+        self.postMessage({ id, values: located });
         return;
       }
       let input;

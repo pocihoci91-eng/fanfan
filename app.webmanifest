@@ -2,7 +2,7 @@
   "name": "饭饭衣橱 · 我的试衣间",
   "short_name": "饭饭衣橱",
   "lang": "zh-CN",
-  "description": "在手机上整理衣物、识别订单截图、试搭和保存穿搭。",
+  "description": "用半身照生成全身预览，换姿势试穿，整理衣橱和导入订单截图。",
   "display": "standalone",
   "id": "./",
   "start_url": "./",

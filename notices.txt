@@ -1,16 +1,18 @@
-饭饭衣橱 3.0.5 ｜ 手机版 2026-12-27
+饭饭衣橱 3.1.0 ｜ 手机版 2026-12-27
 
 上游项目与许可
 本版由饭饭ootd 衍生，保留上游许可，按 GNU Affero General Public License v3.0 分发。
 原作者 hwl931674931
 https://github.com/hwl931674931/wardrobe/tree/7b460dafc2b0c4d2df525194680767b3ffc6492c
-修改包括手机试衣间、个人衣橱、搭配簿、订单图片识别、图像预处理、姿态贴合、离线缓存与本地备份。
+修改包括手机试衣间、个人衣橱、搭配簿、订单图片识别、图像预处理、半身人像合成、身形微调、姿态贴合、离线缓存与本地备份。
 网页端对应源码见同目录 source.zip。预编译的第三方组件按各自许可提供。
 
 模型和运行时
 • ONNX Runtime Web 1.17.3 (Microsoft Corporation), MIT. https://github.com/microsoft/onnxruntime/tree/v1.17.3
 • U²-Netp (Xuebin Qin et al.), Apache-2.0. https://github.com/xuebinqin/U-2-Net
   u2netp.onnx 来自 https://github.com/danielgatis/rembg/releases/tag/v0.0.0
+• YuNet 2023mar (Shiqi Yu, MIT)，OpenCV Zoo 发布。用于手机本机定位人脸和五官，不进行身份识别。
+  https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
 • MoveNet Lightning (Google, Apache-2.0) 及 caminov INT8 ONNX 转换版（模型卡标注 MIT）。
   https://huggingface.co/caminov/movenet_onnx_int8/tree/db96f91f26fe47ebb31cc5ce60bf9d24bc1102fb
   lightning-int8.onnx 在此更名为 pose.onnx。
@@ -1141,3 +1143,27 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+vendor/YUNET-LICENSE
+MIT License
+
+Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

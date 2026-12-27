@@ -4194,3 +4194,467 @@ dialog {
     font-size: 15px;
   }
 }
+
+/* A fitting always starts on the person. No product rectangles flash
+   during automatic fitting. Controls stay off the feet and the bag. */
+.stage .fit-help {
+  position: absolute;
+  top: 49px;
+  left: 11px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.stage .stageleft,
+.stage .stagebottom,
+.stage .stageright,
+.stage .tuck {
+  z-index: 2;
+}
+.stage .stageleft .badge {
+  max-width: 100px;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+.stage .mainframe .layer {
+  max-width: none;
+  max-height: none;
+}
+.stage .stagebottom {
+  bottom: auto;
+  top: 51px;
+  left: 10px;
+}
+.stage .stagebottom .floatbtn {
+  font-size: 13px;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 10px;
+}
+.stage .stagebottom .floatbtn svg {
+  width: 17px;
+  height: 17px;
+}
+.stage .fit-help {
+  top: 98px;
+  left: 10px;
+}
+.stage .tuck {
+  bottom: 14px;
+  right: 10px;
+  min-height: 36px;
+}
+.fit-again {
+  margin-top: 6px;
+}
+.body-note {
+  font-size: 12px;
+  line-height: 1.68;
+  color: var(--sub);
+  margin: 12px 0 0;
+}
+.body-note .icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 1px;
+}
+.body-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.body-links .textlink {
+  font-size: 13px;
+  padding: 3px 0;
+  gap: 4px;
+  min-height: 36px;
+}
+.body-links .icon {
+  width: 16px;
+  height: 16px;
+}
+.body-core {
+  display: grid;
+  grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.22fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.body-portrait {
+  position: relative;
+  min-height: 174px;
+  border-radius: 13px;
+  background: #f1eee7;
+  overflow: hidden;
+}
+.body-portrait img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.body-portrait button {
+  font-size: 12px;
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  background: #fffefadc;
+  backdrop-filter: blur(6px);
+  min-height: 29px;
+  border-radius: 16px;
+  padding: 0 9px;
+}
+.body-data,
+.body-measure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.body-data {
+  justify-content: center;
+}
+.body-measure {
+  gap: 5px;
+}
+.body-measure > span:first-child,
+.body-subtitle b,
+.body-cut > span {
+  font-weight: 600;
+  font-size: 14px;
+}
+.body-value {
+  border: 1px solid #d7ded7;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 11px;
+  padding: 0 4px;
+  min-height: 46px;
+  width: 100%;
+  background: white;
+}
+.body-value:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--pale);
+}
+.body-value:has([aria-invalid="true"]) {
+  border-color: #ad462d;
+}
+.body-value > span {
+  padding-right: 9px;
+  color: var(--sub);
+  font-size: 13px;
+  flex: none;
+}
+#sheet .body-value input {
+  appearance: none;
+  box-shadow: none;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  padding: 0 5px;
+  height: 41px;
+  font-size: 17px;
+  font-weight: 500;
+  border: 0;
+  background: none;
+  width: 100%;
+  color: var(--ink);
+}
+#sheet .body-value input::placeholder {
+  font-size: 14px;
+  color: #8a908a;
+  font-weight: 400;
+}
+.body-units {
+  display: flex;
+  background: #f1f3ef;
+  border-radius: 8px;
+  flex: none;
+  padding: 2px;
+}
+.body-units button,
+.body-cut button {
+  min-height: 32px;
+  font-size: 13px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--sub);
+}
+.body-units [aria-pressed="true"],
+.body-cut [aria-pressed="true"] {
+  background: var(--leaf);
+  color: white;
+  font-weight: 600;
+}
+.measure-hint {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.5;
+  min-height: 18px;
+}
+.measure-hint.invalid {
+  color: #a03b24;
+}
+.body-subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 9px;
+}
+.body-subtitle small,
+.pose-est {
+  font-size: 12px;
+  color: var(--sub);
+}
+.body-poses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.body-poses button {
+  display: block;
+  font-size: 13px;
+  padding: 0;
+  font-weight: 480;
+  border-radius: 12px;
+  min-width: 0;
+}
+.pose-thumb {
+  position: relative;
+  background: #e2d5c5;
+  border-radius: 12px;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 2/3;
+}
+.pose-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pose-thumb i {
+  display: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: var(--leaf);
+}
+.body-poses [aria-pressed="true"] .pose-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 2px var(--leaf),
+    inset 0 0 0 3px #fffc;
+}
+.body-poses [aria-pressed="true"] .pose-thumb i {
+  display: flex;
+}
+.body-poses button > span {
+  display: block;
+  padding: 8px 0 2px;
+  color: var(--sub);
+}
+.body-poses [aria-pressed="true"] > span {
+  font-weight: 650;
+  color: var(--leaf);
+}
+.pose-desc {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.65;
+  margin: 0 0 14px;
+}
+.pose-est {
+  text-align: center;
+  margin-bottom: 0;
+}
+.more-body {
+  margin-top: 17px;
+  border-block: 1px solid var(--line);
+}
+.more-body summary {
+  display: list-item;
+  cursor: pointer;
+  color: var(--leaf);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 45px;
+}
+.more-body summary span {
+  float: right;
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+}
+.body-optional {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 4px;
+}
+.body-cut {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.body-cut > span {
+  flex: auto;
+}
+.body-cut button {
+  background: var(--paper);
+  padding: 0 15px;
+}
+.more-body p {
+  font-size: 12px;
+  color: var(--sub);
+  margin: 8px 0;
+}
+.face-adjust {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.face-adjust input {
+  flex: 1;
+  accent-color: var(--leaf);
+  padding: 0;
+  min-width: 0;
+}
+.face-adjust output {
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+  text-align: right;
+}
+.more-body .textlink {
+  font-size: 13px;
+  min-height: 36px;
+}
+#sheet.bodyform .modalfoot button.primary {
+  flex-grow: 2.4;
+}
+@media (min-width: 500px) {
+  .body-portrait {
+    height: 220px;
+  }
+  .body-poses {
+    max-width: 414px;
+    margin-inline: auto;
+  }
+  .body-core {
+    max-width: 482px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 360px) {
+  .body-core {
+    gap: 10px;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  }
+  .body-units button {
+    padding: 0 7px;
+  }
+  .body-subtitle {
+    margin-top: 12px;
+  }
+  .stage .stagebottom .floatbtn {
+    font-size: 12px;
+    padding-inline: 8px;
+    min-height: 34px;
+  }
+  .stage .stagebottom .floatbtn svg {
+    display: none;
+  }
+  .body-poses {
+    gap: 7px;
+  }
+}
+@media (max-height: 650px) {
+  .stage .stagebottom {
+    top: 45px;
+  }
+  .body-poses {
+    max-width: 305px;
+    margin-inline: auto;
+  }
+  .body-portrait {
+    min-height: 150px;
+  }
+}
+
+.face-panel {
+  display: grid;
+  grid-template-columns: minmax(90px, 32%) minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+}
+.jaw-crop {
+  position: relative;
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--paper);
+}
+.jaw-crop img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.jaw-crop img.enlarged {
+  width: 246%;
+  position: absolute;
+  max-width: none;
+  top: 0;
+  height: auto;
+}
+.face-sliders .face-adjust {
+  gap: 6px;
+  font-size: 13px;
+}
+.face-sliders .face-adjust input {
+  height: 32px;
+  min-width: 0;
+  width: 48px;
+}
+.face-sliders .face-adjust output {
+  min-width: 24px;
+  font-size: 12px;
+}
+#sheet.bodyform .body-value > [aria-invalid="true"] {
+  outline: 1px solid #cc6a51;
+}
+#sheet .body-note {
+  margin-bottom: 0;
+}
+@media (max-width: 340px) {
+  .face-panel {
+    gap: 8px;
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  .face-sliders .face-adjust {
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+
+.mainframe .fit-foreground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
