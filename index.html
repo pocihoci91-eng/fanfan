@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.urbanrevivo.com https://www.everlane.com https://www.lucyandyak.com https://www.tentree.com https://www.reigningchamp.com https://www.allbirds.com https://www.portlandleathergoods.com https://cdn.shopify.com https://img.alicdn.com https://gw.alicdn.com https://image.uniqlo.com https://static.zara.net https://img10.360buyimg.com https://img11.360buyimg.com https://img12.360buyimg.com https://img13.360buyimg.com https://img14.360buyimg.com; img-src 'self' blob: data:; object-src 'none'; frame-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#fffefa">
+<meta name="apple-mobile-web-app-title" content="饭饭衣橱">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>饭饭衣橱 · 我的试衣间</title>
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="stylesheet" href="./app.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<div id="app" aria-live="off">
+  <div class="opening">
+    <img src="./icon-192.png" alt="" width="64" height="64">
+    <strong>饭饭衣橱</strong>
+    <small>正在打开试衣间…</small>
+    <p>如果一直停在这里，请检查网络。微信里可以点右上角「···」，选择在浏览器中打开。<br>
+      <a href="./">重新打开</a></p>
+    <noscript>请用支持 JavaScript 的手机浏览器打开衣橱。</noscript>
+  </div>
+</div>
+<input type="file" accept="image/*" hidden id="pickPhoto">
+<input type="file" accept="image/*" capture="environment" hidden id="takePhoto">
+<input type="file" multiple accept="image/*" hidden id="pickOrders">
+<input type="file" accept="image/*" hidden id="replaceOrder">
+<input type="file" accept="application/json,.json" hidden id="pickBackup">
+<dialog id="sheet" aria-label="单品与搭配"></dialog>
+<dialog id="confirm" aria-label="确认操作"></dialog>
+<div class="toast" role="status" id="toast" hidden></div>
+<div class="dropper" id="dropper" hidden>松开添加衣服或商品截图</div>
+</body></html>

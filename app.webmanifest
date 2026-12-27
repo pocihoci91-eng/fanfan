@@ -1,0 +1,26 @@
+{
+  "name": "饭饭衣橱 · 我的试衣间",
+  "short_name": "饭饭衣橱",
+  "lang": "zh-CN",
+  "description": "在手机上整理衣物、识别订单截图、试搭和保存穿搭。",
+  "display": "standalone",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#fffefa",
+  "theme_color": "#fffefa",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
