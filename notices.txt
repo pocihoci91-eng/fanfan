@@ -1,4 +1,4 @@
-饭饭衣橱 3.1.1 ｜ 手机版 2026-12-27
+饭饭衣橱 3.2.0 ｜ 手机版 2026-12-28
 
 上游项目与许可
 本版由饭饭ootd 衍生，保留上游许可，按 GNU Affero General Public License v3.0 分发。
@@ -26,6 +26,11 @@ https://github.com/hwl931674931/wardrobe/tree/7b460dafc2b0c4d2df525194680767b3ff
   ch_PP-OCRv3_det_infer.onnx、ch_PP-OCRv4_rec_infer.onnx 分别更名为 detect.onnx、recognize.onnx。
   characters.json 取自识别模型的字典，补空白符与空格。
 • MIT 许可模型的版权归各自原作者所有，适用下列 MIT 许可正文。
+
+试穿标定
+三种预设姿势使用独立的服装轮廓、无色明暗及握持遮挡图。开发时以合成示例和本地 FLUX.2 [klein]、FASHN VTON 的输出辅助标定。手机端按所选衣物和身形进行局部投影。这两套生成模型的权重未随手机应用分发，运行时无需连接生成服务。
+https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+https://huggingface.co/fashn-ai/fashn-vton-1.5
 
 人物与服装示例仅作功能演示。商品图片及名称归相应权利人所有，应用未随包内置商家商品目录。
 品牌名称用于表明来源，本应用与购物平台和品牌没有隶属或合作关系。

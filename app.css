@@ -4675,3 +4675,57 @@ dialog {
 .measure-reuse + .body-subtitle {
   margin-top: 5px;
 }
+
+/* Keep the opening control in the empty part of the portrait, not across the waist. */
+.stage .coat-modes {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  bottom: 12px;
+  right: 10px;
+  padding: 3px;
+  background: rgba(255, 254, 249, 0.95);
+  box-shadow: 0 1px 6px #191d170e;
+  border-radius: 13px;
+}
+.stage .coat-modes button {
+  color: #2a4239;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 10px;
+  border-radius: 10px;
+  min-height: 35px;
+}
+.stage .coat-modes .selected {
+  color: #fff;
+  background: var(--green, #193f34);
+}
+@media (max-width: 375px) {
+  .stage .coat-modes {
+    right: 7px;
+    bottom: 9px;
+  }
+  .stage .coat-modes button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
+/* A warm placeholder stays inside the photo area until the selected
+   materials are all projected. Pose names and controls stay interactive. */
+.pose-thumb[aria-busy="true"] img,
+.pose-thumb[data-ready="error"] img {
+  visibility: hidden;
+}
+.pose-thumb[aria-busy="true"]::before,
+.pose-thumb[data-ready="error"]::before {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  content: attr(data-hint);
+  color: var(--leaf);
+  background: linear-gradient(150deg, #f4f0e8, #e6dac9);
+  font-size: 12px;
+  font-weight: 500;
+}
