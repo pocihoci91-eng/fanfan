@@ -1,7 +1,8 @@
 "use strict";
 // Only app files from the public build are cached. Never intercept requests
 // to shops or images chosen from the user's library.
-const CACHE = "fanfan-pocket-ae605e37a54b";
+const CACHE = "fanfan-pocket-8baded8906f1";
+const BUILD_TAG = "c66d5cf595a6";
 const shell = ["index.html","app.js","app.css","vision-worker.js","icon-192.png","icon-512.png","apple-touch-icon.png","app.webmanifest","notices.txt"];
 const checksums = {"ort.wasm.min.js":"654435ead2d823e56d5893ec53be49f6ddb7e827096561aae63501071470cf23","ort-wasm-simd.wasm":"6783fcd6647ce1b426a527c31412a9c40894552faa609e9c931b3239a3438071","detect.onnx":"3439588c030faea393a54515f51e983d8e155b19a2e8aba7891934c1cf0de526","recognize.onnx":"48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b","characters.json":"382d42a03ac413dbc306f3305e2e0efea0bb51754cd9cae9e04308deef182c31","u2netp.onnx":"309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8","pose.onnx":"9ed73a92c5895d2b635ff89a87edd7c60934bd3eb06898adbc5d766d1e43e3db","yunet.onnx":"8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4","parser.onnx":"4f9d3e4fcf3e0b677ee0cf9810ebccdc7f478f9c69a60d38267bad598799ef73","ort-wasm.wasm":"969afd00c79afead28a90b6acd01bd64abe4b5ac8bc9650c3dee3aefc6e0cea6"};
 // Match ORT's runtime choice so a browser without SIMD can work offline too.
@@ -106,9 +107,16 @@ async function warm(list) {
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
+      // A rollout can briefly serve an old app.js with a new worker. Verify
+      // the pair before touching Cache Storage so a retry starts cleanly.
+      const appUrl = urlFor("app.js");
+      const script = await fetch(appUrl, { cache: "no-cache", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!script.ok || script.redirected || !(await script.clone().text()).includes('const POCKET_BUILD = "' + BUILD_TAG + '"'))
+        throw Error("Application update incomplete");
       const cache = await caches.open(CACHE);
       await Promise.all(
         shell.map(async (file) => {
+          if (file === "app.js") return cache.put(appUrl, script);
           const res = await cacheFile(file, cache);
           if (!res.ok || !(await cache.match(urlFor(file)))) throw Error("Missing " + file);
         }),
@@ -128,6 +136,10 @@ self.addEventListener("activate", (event) =>
   ),
 );
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "release") {
+    event.ports[0]?.postMessage({ tag: BUILD_TAG });
+    return;
+  }
   if (event.data?.type === "portrait" && typeof event.data?.ticket === "number") {
     // Sent only after the user selects a portrait. Do not send landmarks,
     // dimensions, names or photos. Coalesce concurrent worker requests.
@@ -167,7 +179,7 @@ self.addEventListener("message", (event) => {
       if (event.data.type === "prepare") await warm(models);
       const cache = await caches.open(CACHE);
       const keys = new Set((await cache.keys()).map((k) => k.url));
-      event.source?.postMessage({ type: "status", ready: models.every((f) => keys.has(urlFor(f))) });
+      event.source?.postMessage({ type: "status", tag: BUILD_TAG, ready: models.every((f) => keys.has(urlFor(f))) });
     })(),
   );
 });

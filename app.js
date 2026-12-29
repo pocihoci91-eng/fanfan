@@ -270,6 +270,13 @@ return module.exports;})().exampleCatalog;
 
 // icons.js
 const icons = {
+  tiles:'<rect x="3" y="3" width="7.3" height="7.3" rx="1.5"/><rect x="13.7" y="3" width="7.3" height="7.3" rx="1.5"/><rect x="13.7" y="13.7" width="7.3" height="7.3" rx="1.5"/><rect x="3" y="13.7" width="7.3" height="7.3" rx="1.5"/>',
+  grid:'<path d="M3 3h3v3H3zM10.5 3h3v3h-3zM18 3h3v3h-3zM3 10.5h3v3H3zM10.5 10.5h3v3h-3zM18 10.5h3v3h-3zM3 18h3v3H3zM10.5 18h3v3h-3zM18 18h3v3h-3z" stroke-width=".8" fill="currentColor"/>',
+  calendar:'<rect x="3" y="4.5" width="18" height="16.7" rx="3"/><path d="M7.5 2v5M16.5 2v5M3 10h18M8 14h2m3 0h2m-7 3h2"/>',
+  send:'<path d="m13.5 6.5 7-4v7M20 3 9 14"/><path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5"/>',
+  share:'<circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="5" r="2.8"/><circle cx="18" cy="19" r="2.8"/><path d="m8.5 10.6 7-4.2m0 11.2-7-4.2"/>',
+  pose:'<circle cx="12.6" cy="4.1" r="2"/><path d="m4 8.6 7.4-.1L18 11l2-5m-9.4 3L9 13.8 4.5 20M10 14l5 1 2.5 6M5 6 4 8.6"/>',
+  bookmark:'<path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6L5 21Z"/>',
   receipt:
     '<path d="M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21zM8 9h8M8 13h5M8 16h3"/>',
   hanger:
@@ -672,7 +679,7 @@ const Photos = (() => {
     }
     return c;
   }
-  async function download(blob, name) {
+  async function download(blob, name, preferDownload = false) {
     if (blob.type === "application/json" && blob.size > 500000000)
       throw new Error("备份超过 500 MB，请精简衣橱后再导出。");
     name = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-");
@@ -697,7 +704,7 @@ const Photos = (() => {
       }
       return;
     }
-    if (navigator.share && navigator.canShare && blob.size < 75000000) {
+    if (!preferDownload && navigator.share && navigator.canShare && blob.size < 75000000) {
       const file = new File([blob], name, { type: blob.type });
       if (navigator.canShare({ files: [file] })) {
         try {
@@ -6860,6 +6867,7 @@ async function addOrders() {
     throw err;
   }
   redirect("closet");
+  Wardrobe.reset();term="";filter="all";window.scrollTo(0,0);
   kind = "orders";
   render();
   notify(`${added.length} 件衣服已入柜。${plain ? "部分保留商品小图，可点开再整理。" : "点「试穿」搭配。"}`);
@@ -7107,6 +7115,8 @@ const nativePocket = !!window.PocketFiles;
 // Use only this public empty app. A forwarded link can contain a WeChat
 // tracking query or a fragment. Never copy either into the share sheet.
 const POCKET_URL = "https://pocihoci91-eng.github.io/fanfan/";
+const POCKET_BUILD = "c66d5cf595a6";
+const POCKET_VERSION = "3.3.0";
 const inWeChat = !nativePocket && /MicroMessenger/i.test(navigator.userAgent);
 const onApplePhone =
   /iPhone|iPod|iPad/i.test(navigator.userAgent) ||
@@ -7115,21 +7125,55 @@ const onApplePhone =
 // if the owner intends to use a home-screen icon. Cache models when used.
 const onDemandModels = inWeChat || !!navigator.connection?.saveData;
 let installPrompt = null;
+let installedHere = false;
 let hideHomeHint = false;
 try {
   hideHomeHint = sessionStorage.getItem("fanfan-home-guide-closed") === "1";
 } catch (_) {}
 window.addEventListener("beforeinstallprompt", (ev) => {
-  if (inWeChat || nativePocket) return;
+  if (inWeChat || nativePocket || installedHere || onApplePhone) return;
+  ev.preventDefault();
   installPrompt = ev;
-  const button = document.querySelector('[data-act="add-to-home"]');
-  if (button) button.hidden = false;
+  paintInstallAction();
 });
 window.addEventListener("appinstalled", () => {
   installPrompt = null;
-  const button = document.querySelector('[data-act="add-to-home"]');
-  if (button) button.hidden = true;
+  installedHere = true;
+  paintInstallAction();
+  notify("已安装，以后点桌面的「饭饭衣橱」打开。");
 });
+function paintInstallAction() {
+  const panel = document.querySelector("#install-action");
+  if (panel) panel.innerHTML = installAction();
+  const direct = document.querySelector(".install-guide [data-act=add-to-home]");
+  if (direct) direct.hidden = !installPrompt;
+}
+function installAction() {
+  if (installedHere) return '<p class="home-tip">已安装。以后点桌面的「饭饭衣橱」打开。</p>';
+  const quick = !!installPrompt;
+  const guide = inWeChat ? "从微信放到桌面" : onApplePhone ? "添加到主屏幕" : "放到桌面";
+  const tip = S.person || S.basket.length || S.saved.length
+    ? "换入口前请先导出备份。新入口的衣橱可能是空的。"
+    : "下次点图标就能打开，衣橱留在这部手机上。";
+  return (
+    button(quick ? "add-to-home" : "home-help", quick ? "download" : "plus",
+      quick ? "安装到桌面" : guide, "home-action") +
+    '<p class="home-tip">' + tip + "</p>"
+  );
+}
+function mobileSettings(installed) {
+  return (
+    '<section class="mobile-settings"><div class="pocket-info">' +
+    '<img src="./icon-192.png" alt="" width="44" height="44">' +
+    '<div><b>饭饭衣橱</b><small>' +
+    (nativePocket ? "安卓安装版" : installed ? "已添加到桌面" : "手机版") +
+    " " + POCKET_VERSION + "</small></div>" +
+    (nativePocket ? "" : '<div id="release-action">' + releaseAction() + "</div>") +
+    '</div><p id="release-note" role="status" aria-live="polite">' + e(releaseNote) + "</p>" +
+    (installed ? "" : '<div id="install-action">' + installAction() + "</div>") +
+    "</section>"
+  );
+}
 function homeHint() {
   if (
     !inWeChat ||
@@ -7158,37 +7202,35 @@ function dismissHomeHint() {
   render();
 }
 function installGuide() {
-  const steps = onApplePhone
-    ? "用 Safari 打开，点分享，再选「添加到主屏幕」。"
-    : "点浏览器菜单，选「添加到桌面」或「安装应用」。";
-  const help = inWeChat
-    ? "<p>点微信右上角「···」，选「在浏览器中打开」。找不到时，复制网址粘贴到" +
-      (onApplePhone ? " Safari " : "手机浏览器") +
-      "的地址栏。</p>"
-    : "";
-  const address = inWeChat
-    ? '<div class="home-address"><input readonly type="text" aria-label="衣橱网址" value="' +
-      POCKET_URL +
-      '">' +
-      button("copy-home", "link", "复制网址", "outline") +
-      "</div>"
-    : "";
+  const steps = [];
+  const android = /Android/i.test(navigator.userAgent);
+  const desktop = !onApplePhone && !android && !inWeChat;
+  const browser = onApplePhone ? "Safari" : "手机浏览器";
+  if (inWeChat) steps.push("点微信右上角「···」，选<b>在浏览器中打开</b>。也可复制网址到 " + browser + "。");
+  if (desktop) {
+    steps.push("用手机打开下方网址，或从浏览器菜单里选<b>安装应用</b>。");
+    steps.push("苹果手机用 Safari 分享，选<b>添加到主屏幕</b>。安卓手机在浏览器菜单里选<b>添加到桌面</b>。");
+  } else if (onApplePhone) {
+    steps.push("在 Safari 里点" + icon("upload", 18) + "<b>分享</b>，向下找<b>添加到主屏幕</b>。");
+    steps.push("确认名称「饭饭衣橱」，点<b>添加</b>。");
+  } else {
+    steps.push("点浏览器菜单，选<b>添加到桌面</b>或<b>安装应用</b>。");
+    steps.push("点<b>添加</b>或<b>安装</b>。找不到时，可用 Chrome 打开网址。");
+  }
+  const address = '<div class="home-address"><input readonly type="text" aria-label="衣橱网址" value="' +
+    POCKET_URL + '">' + button("copy-home", "link", "复制网址", "outline") + "</div>";
   const tip =
     S.person || S.basket.length || S.saved.length
-      ? "换入口前，先在这里导出备份，再到新入口的设置里恢复。不同入口不会自动同步。"
-      : "微信和浏览器里的衣橱可能不同。建议先添加到桌面，再从图标打开，开始建衣橱。";
+      ? "先到「设置与备份」导出备份。如果新入口是空衣橱，再恢复备份。不同入口不会自动同步。"
+      : "先从桌面图标打开，再添加自己的衣物。以后用同一个入口，方便找回衣橱。";
   return (
-    '<section class="install-guide"><h3>放到手机桌面</h3>' +
-    help +
-    address +
-    "<p>" +
-    (inWeChat || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || onApplePhone
-      ? steps
-      : "苹果手机用 Safari 打开，点分享，选「添加到主屏幕」。安卓手机在浏览器菜单里选「添加到桌面」或「安装应用」。") +
-    "</p>" +
+    '<section class="install-guide"><div class="pocket-info"><img src="./icon-192.png" alt="" width="44" height="44">' +
+    "<div><b>饭饭衣橱</b><small>下次点这个图标打开</small></div></div>" +
+    "<ol>" + steps.map((s) => "<li>" + s + "</li>").join("") + "</ol>" +
     (!inWeChat && !onApplePhone
       ? button("add-to-home", "plus", "安装到桌面", "primary", "", "", installPrompt ? "" : "hidden")
       : "") +
+    address +
     '<p class="home-tip">' +
     tip +
     "</p></section>"
@@ -7196,7 +7238,7 @@ function installGuide() {
 }
 function homeHelp() {
   modal(
-    "从微信放到桌面",
+    inWeChat ? "从微信放到桌面" : onApplePhone ? "添加到主屏幕" : "放到桌面",
     installGuide(),
     button("settings", "gear", "设置与备份", "outline") + button("dismiss", "ok", "继续试搭", "primary"),
     "home-help",
@@ -7217,17 +7259,16 @@ async function copyHomeAddress() {
 async function requestInstallation() {
   const install = installPrompt;
   installPrompt = null;
-  const button = sheet.querySelector('[data-act="add-to-home"]');
-  if (button) button.hidden = true;
+  paintInstallAction();
   if (install) {
     try {
       await install.prompt();
       const result = await install.userChoice;
-      if (result?.outcome === "accepted") notify("请按手机提示完成安装。");
+      if (result?.outcome === "accepted" && !installedHere) notify("请按手机提示完成安装。");
       return;
     } catch (_) {}
   }
-  notify("请在浏览器菜单里选择「添加到桌面」。");
+  if (sheet.open && !installedHere && sheet.classList.contains("settingsbox")) homeHelp();
 }
 let resizeStage = null;
 function sizeFrame() {
@@ -7303,6 +7344,111 @@ async function shareEmptyApp() {
   }
 }
 let currentSW = null;
+// An activated worker can start serving the next visit while this page is
+// still editing the previous one. Keep a build fingerprint on both sides.
+let releaseNote = "";
+let releasePending = false;
+let checkingRelease = false;
+function releaseAction() {
+  if (releasePending) return button("apply-update", "", "打开新版", "primary");
+  return button("check-update", "", checkingRelease ? "检查中…" : "检查更新",
+    "outline", "", "", checkingRelease ? "disabled" : "");
+}
+function paintRelease() {
+  document.documentElement.toggleAttribute("data-update", releasePending);
+  const action = $("#release-action"), note = $("#release-note");
+  if (!action || !note) return;
+  action.innerHTML = releaseAction();
+  note.textContent = releaseNote;
+}
+function noteRelease(tag) {
+  if (!/^[0-9a-f]{12}$/.test(tag) || tag === POCKET_BUILD) return;
+  releasePending = true;
+  releaseNote = "新版已就绪。可以先搭完，稍后再打开。";
+  paintRelease();
+}
+function activated(worker) {
+  return new Promise((ok, fail) => {
+    const timer = setTimeout(() => finish(false), 30000);
+    const finish = (done) => {
+      clearTimeout(timer);
+      worker.removeEventListener("statechange", changed);
+      if (done) ok();
+      else fail(new Error("更新未完成"));
+    };
+    const changed = () => {
+      if (worker.state === "activated") finish(true);
+      if (worker.state === "redundant") finish(false);
+    };
+    worker.addEventListener("statechange", changed);
+    changed();
+  });
+}
+async function releaseTag() {
+  const reg = currentSW || await navigator.serviceWorker?.getRegistration();
+  if (reg) {
+    // update() may resolve before the new files have been cached. Wait until
+    // their worker is ready before offering a reload, even on a weak link.
+    await reg.update();
+    const worker = reg.installing || reg.waiting || reg.active;
+    if (!worker) throw new Error();
+    await activated(worker);
+    const { port1, port2 } = new MessageChannel();
+    try {
+      return await new Promise((ok, fail) => {
+        const timer = setTimeout(fail, 4000);
+        port1.onmessage = (event) => {
+          clearTimeout(timer);
+          ok(event.data?.tag);
+        };
+        worker.postMessage({ type: "release" }, [port2]);
+      });
+    } finally {
+      port1.close();
+    }
+  }
+  // Some embedded browsers can only open the site online. Read the fixed
+  // public build tag as text, without executing remote code or sending a URL.
+  const response = await fetch("./sw.js", { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!response.ok) throw new Error();
+  return (await response.text()).match(/const BUILD_TAG = "([0-9a-f]{12})"/)?.[1];
+}
+async function checkForUpdate() {
+  if (checkingRelease || releasePending || nativePocket) return;
+  checkingRelease = true;
+  releaseNote = "";
+  paintRelease();
+  let timer;
+  try {
+    if (navigator.onLine === false) throw new Error();
+    const tag = await Promise.race([
+      releaseTag(), new Promise((_, fail) => { timer = setTimeout(fail, 40000); }),
+    ]);
+    if (!/^[0-9a-f]{12}$/.test(tag)) throw new Error();
+    if (tag !== POCKET_BUILD) noteRelease(tag);
+    else if (!releasePending) releaseNote = "已是最新版本。";
+  } catch (_) {
+    if (!releasePending) releaseNote = navigator.onLine === false
+      ? "目前离线，联网后再检查。"
+      : "暂时没能检查更新，请稍后重试。";
+  } finally {
+    clearTimeout(timer);
+    checkingRelease = false;
+    paintRelease();
+  }
+}
+async function applyUpdate() {
+  const busy = () => working || writing || restoring || Photos.writing || !!drag || !!edit ||
+    !!orderFlow || !!focusId || (page === "fitting" && S.mode === "result" && S.layers.length && !S.result && !TryRoom.failure());
+  if (!releasePending || nativePocket) return;
+  if (storeLocked || storeIssue) return notify("衣橱保存异常，请先导出备份。");
+  if (busy()) return notify("请先完成当前操作，等保存结束后再打开新版。");
+  if (!(await ask("现在打开新版？", "页面会重新载入，保留本机衣橱和已保存的搭配。重新打开后，无法撤销刚才的操作。", "打开新版"))) return;
+  if (!sheet.open || !sheet.classList.contains("settingsbox") || busy() || storeIssue || storeLocked) return;
+  if (await Photos.changed().catch(() => true)) return notify("请先核对另一窗口的衣橱，再重新打开。");
+  if (sheet.open && sheet.classList.contains("settingsbox") && !busy() && !storeIssue && !storeLocked && !confirmBox.open)
+    location.reload();
+}
 function updateReady(text) {
   const n = $("#offline-note");
   if (n) n.textContent = text;
@@ -7341,6 +7487,8 @@ function initMobile() {
   });
   if (!nativePocket && "serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (evt) => {
+      if (evt.data?.type === "status" && evt.source === navigator.serviceWorker.controller)
+        noteRelease(evt.data.tag);
       if (evt.data?.type === "status")
         updateReady(
           evt.data.ready
@@ -7352,6 +7500,7 @@ function initMobile() {
     });
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       navigator.serviceWorker.controller?.postMessage({ type: onDemandModels ? "status" : "prepare" });
+      if (!onDemandModels) navigator.serviceWorker.controller?.postMessage({ type: "status" });
     });
     navigator.serviceWorker
       .register("./sw.js", { scope: "./", updateViaCache: "none" })
@@ -7433,6 +7582,948 @@ window.pocketBack = () => {
 window.pocketSaved = (result) => {
   if (result) notify(result);
 };
+
+
+// styling.js
+"use strict";
+// These colour groups only aid sorting; they never recolour photos.
+const Wardrobe = (() => {
+ const tones=[
+   ["white","白色","#fffdfa",/白|white|ivory|奶油|oatmeal/iu],
+   ["black","黑色","#26282b",/黑|black|墨色|charcoal/iu],
+   ["grey","灰色","#989e9d",/灰|银|gr[ae]y|silver/iu],
+   ["brown","大地色","#bc9168",/卡其|杏|棕|焦糖|咖|米|褐|驼|棉麻|khaki|beige|tan\b|camel|brown|可可/iu],
+   ["red","红色","#b4313e",/红|绯|酒色|朱砂|crimson|ruby|red/iu],
+   ["pink","粉色","#e9a6ae",/粉|桃|玫瑰|pink|rose/iu],
+   ["yellow","黄橙色","#ebba55",/黄|橙|橘|金|orange|yellow|gold/iu],
+   ["green","绿色","#578571",/绿|橄榄|翠|green|sage|olive|teal/iu],
+   ["blue","蓝色","#6687b1",/蓝|靛|青|牛仔|denim|navy|blue/iu],
+   ["purple","紫色","#a38cb4",/紫|purple|violet|lilac/iu],
+   ["multi","其他","#9e9989",/.*/u],
+ ];
+ const key=g=>{
+   const v=g?.color||g?.name||"";
+   if(/粉红|玫红/.test(v))return "pink";
+   return tones.find(t=>t[3].test(v))[0];
+ };
+ let color="", dense=false, last=null;
+ try{dense=localStorage.getItem("ff-compact")==="1"}catch{}
+ function leave(){
+   if(page==="closet")last={kind,filter,term,color,top:window.scrollY};
+   color="";
+ }
+ function enter(){
+   if(page!=="closet"||!last)return;
+   ({filter,kind,term,color}=last);
+   if(kind.startsWith("shop-")&&!S.basket.some(i=>i.orderSource===kind.slice(5)))kind="all";
+ }
+ function reset(){last=null;color=""}
+ function bar(){
+   const available=new Set(catalog().filter(i=>!i.demo||S.demo||chosen(i.id)||kind==="samples").map(key));
+   const swatches=tones.filter(([k])=>available.has(k)||k===color);
+   return `<div class="tones"><div class="palette" role="group" aria-label="按颜色筛选">
+     ${button("closet-tone","","全部颜色",color?"":"swatch-active","","",'aria-pressed="'+!color+'"')}
+     ${swatches.map(([k,n,v])=>`<button data-act="closet-tone" data-id="${k}" aria-pressed="${color===k}" aria-label="${n}" title="${n}" class="swatch ${color===k?"swatch-active":""}"><i style="--tone:${v}"></i></button>`).join("")}
+     </div>${small("closet-view",dense?"tiles":"grid",dense?"每行两件":"每行三件","","viewsize")}</div>
+     <div class="closet-summary"><span id="quantity">${quantityLabel()}</span>${button("reset-filter","x","清除筛选","textlink clear-filters","","",isFiltered()?"":"hidden")}</div>`
+ }
+ const isFiltered=()=>!!color||kind!=="all"||filter!=="all"||!!term.trim();
+ function size(){return dense?" compact":""}
+ function jump(){
+  if(page==="closet"&&last?.top)window.scrollTo(0,last.top)
+ }
+ function action(a,id){
+   if(a==="closet-tone"){
+      const s=$(".palette").scrollLeft;
+      color=color===id?"":id;render();$(".palette").scrollLeft=s
+   }else{
+      dense=!dense;
+      try{localStorage.setItem("ff-compact",dense?"1":"0")}catch{}
+      render();
+   }
+ }
+ return {key,enter,leave,reset,action,bar,jump,isFiltered,size,match:g=>!color||key(g)===color};
+})();
+
+// Rank a bounded set of candidates per slot, then deliberately diversify
+// the silhouettes. The preview holds no library references to new pictures.
+const Ideas=(()=>{
+ const styles=[
+  ["day","日常",/针织|牛仔|直筒|短袖|条纹|休闲|T恤|tee|denim|jean/i],
+  ["work","通勤",/西装|衬衫|西裤|长裤|羊毛|风衣|手提|皮鞋|衬衣|trouser|loafer|blazer|shirt/i],
+  ["date","约会",/裙|针织|缎|丝|连衣|法式|高跟|开衫|蕾丝|芭蕾|dress|skirt|satin|lace/i],
+  ["travel","出游",/牛仔|运动|条纹|短袖|休闲|短裤|宽松|风衣|帆布|背包|球鞋|denim|sneaker|sport|tee/i],
+ ];
+ let v=null, serial=0;
+ const clear=()=>{v=null;serial++};
+ const letters=s=>s.replace(/\s+/g,"");
+ const idList=ls=>ls.map(l=>l.id).sort().join(",");
+ const key=g=>Wardrobe.key(g);
+ const plain=g=>["white","brown","grey","black","multi"].includes(key(g));
+ const core=g=>["tops","bottoms","dresses"].includes(g.category);
+ const pretty=(g)=>e([g.name,g.demo?"示例":g.wish?"想买":""].filter(Boolean).join(" · "));
+ function holdButton(g,detail=false){
+   const held=v.keep.has(g.id),locked=v.locked.has(g.id);
+   const label=locked?"已在试衣间固定":held?"取消保留":"保留";
+   const tag=detail?(g.demo?"示例":g.wish?"想买":""):"";
+   return `<button type="button" class="${detail?"sample-piece":"to-hold"}" data-act="${detail?"idea-piece":"idea-keep"}" data-id="${e(g.id)}" aria-label="${label}，${pretty(g)}" aria-pressed="${held}" ${locked?"disabled":""}><img src="${preview(g.src)}" alt="">${tag?"<i>"+tag+"</i>":""}${held?icon(locked?"lock":"ok",15):""}</button>`;
+ }
+ // The top strip starts with the current outfit. A new choice can replace
+ // its slot without changing the draft. Releasing it restores that option.
+ function holdOptions(){
+   let layers=v.options.map(M.newLayer);
+   for(const id of v.keep){
+     const g=item(id);
+     if(g)layers=M.wear(layers,g);
+   }
+   return layers.map(l=>item(l.id)).filter(Boolean)
+ }
+ function outfitName(ls){
+   const main=["dresses","tops","bottoms","outers","extras","shoes"].map(k=>ls.find(l=>l.category===k)).filter(Boolean);
+   return main.slice(0,2).map(g=>limit(g.name,17)).join(" ＋ ")||"我的搭配"
+ }
+ function choices(preferred=""){
+  const fixed=[...v.keep].map(id=>item(id)).filter(Boolean);
+  const take=cat=>fixed.find(x=>x.category===cat);
+  const mid=styles.find(x=>x[0]===v.style)||styles[0];
+  const source=v.source;
+  const pool=catalog().filter(g=>g.demo?(source==="all"||source==="demo"||(source==="own"&&S.demo)):source!=="demo"&&(!g.wish||source==="all"));
+  const score=g=>(S.stars.includes(g.id)?6:0)+(mid[2].test(g.name+" "+(g.note||""))?8:0)+(g.wish?-3:g.demo?(source==="own"?-40:0):3);
+  const slots={};
+  for(const {id} of M.slots){
+    const pin=take(id);
+    const list=pool.filter(g=>g.category===id).map((g,i)=>({g,n:score(g),i})).sort((a,b)=>b.n-a.n||a.i-b.i);
+    const ranked=list.map(r=>r.g);
+    const group=ranked.slice(0,6);
+    if(ranked.length>6)for(let j=0;j<5;j++)group.push(ranked[6+((v.round*5+j)%(ranked.length-6))]);
+    slots[id]=pin?[pin]:Array.from(new Set(group));
+    if(!pin&&source==="own"&&slots[id].some(g=>!g.demo)){
+      slots[id]=slots[id].filter(g=>!g.demo)
+    }
+  }
+  const parts=[];
+  if(!take("dresses"))for(const t of slots.tops)for(const b of slots.bottoms)parts.push([t,b]);
+  if(!take("tops")&&!take("bottoms"))for(const d of slots.dresses)parts.push([d]);
+  if(!parts.length)return [];
+  const used=idList(S.layers);
+  const candidates=[];
+  const byStyle={
+    day:[-2,3,1],work:[5,3,4],date:[-1,4,3],travel:[3,4,0],
+  }[v.style]||[0,0,0];
+  const options=(cat,len)=>take(cat)?slots[cat]:[null,...slots[cat].slice(0,len)];
+  const layersFor=(pieces)=>{
+    const layers=pieces.map(g=>{
+      const old=S.layers.find(x=>x.id===g.id);
+      const l=old?{...old}:align(M.newLayer(g));
+      if(g.category==="outers"&&!old)l.coatState="open";
+      return {...l,src:g.src,name:g.name,aspect:g.aspect||0}
+    });
+    return layers.sort((a,b)=>M.slot(a.category).z-M.slot(b.category).z);
+  };
+  const extras=options("extras",3), shoes=options("shoes",3), coats=options("outers",4);
+  for(const part of parts){
+    if(source==="own"&&parts.some(ls=>ls.every(g=>!g.demo))&&part.some(g=>g.demo)&&!part.some(g=>g.demo&&v.keep.has(g.id))) continue;
+    const colorScore=part.length===2?(plain(part[0])||plain(part[1])?3:key(part[0])===key(part[1])?2:0):2;
+    const mainScore=part.reduce((a,g)=>a+score(g),0)+colorScore+(part.length===1?(v.style==="date"?12:4):0);
+    for(const coat of coats)for(const shoe of shoes)for(const extra of extras){
+       const add=[coat,shoe,extra];
+       const clothes=[...part,...add.filter(Boolean)];
+       const id=idList(clothes);
+       const n=mainScore+add.reduce((a,g,i)=>a+(g?byStyle[i]+score(g)*0.21+(plain(g)?1:-0.5):0),0)
+        - (id===used?16:0) - (v.recent.has(id)?75:0);
+       candidates.push({id,n,clothes,main:idList(part),coat:coat?.id});
+    }
+  }
+  const ranked=[];
+  for(let pick=0;pick<3;pick++){
+    let best=null,winning=-Infinity;
+    for(const r of candidates){
+     if(ranked.includes(r))continue;
+     if(!pick&&r.id===preferred){best=r;break}
+     let value=r.n;
+     for(const q of ranked){
+       if(q.main===r.main)value-=19;
+       if(q.coat===r.coat)value-=2;
+       for(const g of r.clothes)if(core(g)&&!v.keep.has(g.id)&&q.clothes.includes(g))value-=6;
+     }
+     if(value>winning){best=r;winning=value}
+    }
+    if(!best)break;
+    ranked.push(best)
+  }
+  return ranked.map(r=>({...r,layers:layersFor(r.clothes),image:"",failed:false}));
+ }
+
+ function open(id="",style="day",source="own"){
+   let outfit=S.layers;
+   const selected=item(id);
+   if(selected){
+     const next=M.wear(outfit,selected);
+     if(outfit.some(g=>g.locked&&!next.some(x=>x.id===g.id))){
+       notify("先在试衣间里解锁要换掉的单品。");return;
+     }
+     outfit=next;
+   }
+   const pins=outfit.filter(l=>l.locked&&chosen(l.id)?.locked).map(x=>x.id);
+   v={style,source,keep:new Set([...pins,...(selected?[selected.id]:[])]),locked:new Set(pins),options:outfit.map(l=>item(l.id)).filter(Boolean),round:0,recent:new Set(),selected:0,group:[]};
+   show();
+ }
+ function show(preferred=""){
+   const epoch=++serial;
+   const previous=v.group,position=v.selected;
+   v.selected=0;
+   v.group=choices(preferred);
+   // Keep the selected preview under the user's finger while pinning
+   // multiple pieces. Reuse only previews from this same open session.
+   if(preferred&&v.group[0]?.id===preferred){
+     v.selected=Math.min(position,v.group.length-1);
+     const picked=v.group.shift();
+     v.group.splice(v.selected,0,picked);
+   }
+   const list=v.group;
+   const tabs=styles.map(([k,n])=>button("idea-style","",n,"",k,"",'aria-pressed="'+(v.style===k)+'"')).join("");
+   const source=`<label class="ideas-source"><select id="idea-source" aria-label="选衣范围">${[["own","优先我的"],["mine","只穿我的"],["all","含想买和示例"],["demo","只用示例"]].map(([k,n])=>'<option value="'+k+'"'+cb(v.source,k)+'>'+n+'</option>').join("")}</select></label>`;
+   const keep=holdOptions().map(g=>holdButton(g)).join("");
+   const holder=keep?`<div class="idea-pins"><strong>保留单品</strong><div>${keep}</div></div>`:"";
+   const looks=list.map((r,i)=>`<button class="idea-outfit" data-act="idea-pick" aria-label="${e(outfitName(r.clothes))}" data-id="${i}" data-look="${e(r.clothes.map(g=>g.id).join(","))}" aria-pressed="${i===0}" aria-busy="true"><span class="idea-portrait"><img alt="搭配试穿" hidden><small>正在试穿…</small></span><b>${icon("ok",15)}</b></button>`).join("");
+   const none=`<div class="idea-empty">${icon("hanger",33)}<h3>还差一件才能搭成套</h3><p>选一件连衣裙，或上衣配下装。可以加衣服，也可以先试试示例。</p>${button("idea-demo","shirt","试试示例","outline")}</div>`;
+   modal("帮我搭一套",`<div class="idea-head"><div class="idea-styles">${tabs}</div>${source}</div>${holder}${list.length?'<div class="idea-line">'+looks+'</div><div class="idea-detail"></div>':none}`,
+    list.length?button("idea-more","rotate","换一批","outline")+button("idea-wear","hanger","穿这套","primary","","","disabled"):button("add","plus","加衣服","primary"),"ideasbox");
+   if(!list.length)return;
+   if(preferred)for(const [index,r] of list.entries()){
+     const cached=previous.find(old=>old.id===r.id&&old.image);
+     if(!cached)continue;
+     r.image=cached.image;r.tuck=cached.tuck;
+     const node=$$(".idea-outfit")[index],im=$("img",node);
+     im.src=r.image;im.hidden=false;$("small",node).hidden=true;
+     node.dataset.ready="1";node.setAttribute("aria-busy","false");
+   }
+   details();
+   const base=current();
+   const active=()=>v&&serial===epoch&&sheet.open&&sheet.classList.contains("ideasbox");
+   async function draw(){
+    for(const [index,r] of list.entries()){
+     if(!active())return;
+     if(r.image)continue;
+     const node=$$('.idea-outfit')[index];
+     const tuck=base.method==="tuck"&&!r.clothes.some(g=>g.category==="dresses");
+     const look={...base,layers:r.layers,result:"",method:tuck?"tuck":"fit",mode:"result"};
+     try{
+       await new Promise(ok=>setTimeout(ok,25));
+       if(!active())return;
+       const image=await Fit.run(look,{tuck,valid:active});
+       if(!active())return;
+       const im=$("img",node);im.src=image;
+       if(im.decode)await im.decode().catch(()=>{});
+       if(!active())return;
+       if(!im.naturalWidth)throw Error();
+       r.image=image;r.tuck=tuck;
+       node.dataset.ready="1";im.hidden=false;$("small",node).hidden=true;
+     }catch(_){
+       if(!active())return;
+       r.failed=true;$("small",node).textContent="点此重试";
+     }
+     node.setAttribute("aria-busy","false");
+     if(v.selected===index)details();
+    }
+   }
+   draw().catch(err=>{if(active())problem(err)});
+ }
+ function details(){
+   const picked=v.group[v.selected];
+   $$(".idea-outfit").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===v.selected)));
+   const set=picked.clothes.map(g=>holdButton(g,true)).join("");
+   const hint=picked.failed?"可点图片重新试穿。":
+     v.source==="demo"&&picked.clothes.some(g=>!g.demo)?"保留你选的单品，其余只用示例。":
+     v.source==="mine"&&picked.clothes.some(g=>g.demo||g.wish)?"保留你选的单品，其余只选已有的衣服。":
+     picked.clothes.some(g=>g.demo)&&v.source==="own"?"优先用你的衣服，缺少的品类用示例搭配。":
+     v.keep.size?"换一批也会保留勾选的单品。":"看中哪件就点一下，再换一批搭配。";
+   $(".idea-detail").innerHTML=`<div class="idea-title"><b>${e(outfitName(picked.clothes))}</b><span><span class="idea-count">${picked.clothes.length} 件 · </span>点选保留</span></div><div class="idea-pieces" role="group" aria-label="点选保留，再点取消">${set}</div><p>${hint}</p>`;
+   $('[data-act="idea-wear"]').disabled=!picked.image;
+ }
+ function restart(preferred=""){v.round=0;v.recent.clear();show(preferred)}
+ async function action(a,id){
+   if(a==="ideas"||a==="discover-style"){
+     if(page==="fitting"&&!(await TryRoom.ready()))return;
+     return open(a==="ideas"?id:"",a==="discover-style"?id:"day",a==="discover-style"?"demo":"own");
+   }
+   if(!v)return;
+   if(a==="idea-pick"){
+     if(!v.group[+id])return;
+     if(v.group[+id].failed)return show();
+     v.selected=+id;details();return;
+   }
+   if(a==="idea-style"){v.style=id;restart();return}
+   if(a==="idea-demo"){v.source="all";restart();return}
+   if(a==="idea-keep"||a==="idea-piece"){
+     if(v.locked.has(id))return;
+     const picked=v.group[v.selected],detail=a==="idea-piece";
+     const options=detail?picked?.clothes:holdOptions();
+     if(!options?.some(g=>g.id===id))return;
+     const scroll=$(".modalbody").scrollTop;
+     if(v.keep.has(id))v.keep.delete(id);else v.keep.add(id);
+     restart(detail?picked.id:"");
+     $(".modalbody").scrollTop=scroll;
+     const focus=$$('[data-act="'+a+'"]').find(b=>b.dataset.id===id);
+     if(focus)focus.focus({preventScroll:true});
+     return;
+   }
+   if(a==="idea-more"){
+      const prev=v.group.map(r=>r.id);
+      prev.forEach(s=>v.recent.add(s));v.round++;
+      if(v.recent.size>36)v.recent=new Set(prev);
+      if(choices().every(r=>v.recent.has(r.id))){
+         v.recent=new Set(prev);
+         if(choices().every(r=>v.recent.has(r.id))){
+           notify("这些单品能搭出的组合都在这里了。试试换个选衣范围。");
+           return;
+         }
+      }
+      show();return;
+   }
+   if(a==="idea-wear"){
+     const r=v.group[v.selected];
+     if(!r.image)return;
+     const layers=r.layers.map(({src,name,aspect,...l})=>l);
+     const result=Photos.retain(r.image);
+     checkpoint();
+     S.layers=layers;S.mode="result";S.result=result;S.method=r.tuck?"tuck":"fit";
+     focusId="";TryRoom.hydrated();dismiss();redirect("fitting");await persist();
+   }
+ }
+ document.addEventListener("change",ev=>{
+    if(ev.target.id==="idea-source"&&v){v.source=ev.target.value;restart()}
+ });
+ const teaser=()=>`<div class="starter-looks">${[["work","通勤","mist","coffee"],["day","周末","stripe","indigo"],["date","约会","poppy","pleat"]].map(([id,n,t,b])=>`<button data-act="discover-style" data-id="${id}"><span><img src="${preview(item("demo-"+t).src)}" alt=""><img src="${preview(item("demo-"+b).src)}" alt=""></span><b>${n}${icon("right",15)}</b></button>`).join("")}</div>`;
+ return {open,action,clear,outfitName,teaser};
+})();
+
+
+// planner.js
+"use strict";
+// Saved dates are local civil dates. Do month arithmetic in UTC so that
+// daylight saving and timezone changes cannot move an outfit to another day.
+const Planner=(()=>{
+ let mode="album",day="",editing=null;
+ const valid=s=>typeof s==="string"&&/^\d{4}-\d\d-\d\d$/.test(s)&&s>="1000-01-01"&&s<="9999-12-31"&&Number.isFinite(Date.parse(s))&&new Date(s+"T12:00:00Z").toISOString().slice(0,10)===s;
+ const read=s=>valid(s)?s:dateKey();
+ const short=s=>Number(s.slice(5,7))+"月"+Number(s.slice(8))+"日";
+ const when=s=>s===dateKey()?"今天":s===dateKeyPlus(1)?"明天":valid(s)?short(s):"未定日期";
+ const dateKeyPlus=n=>{const d=new Date(dateKey()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+ const title=r=>r.title||Ideas.outfitName(r.layers);
+ function reset(){mode="album";day="";editing=null}
+ function clear(){editing=null}
+ function dates(r){
+   return `<div class="date-jumps">${[[0,"今天"],[1,"明天"],[2,"后天"]].map(([n,s])=>button("plan-shortcut","",s,"",dateKeyPlus(n),"",'aria-pressed="'+(r===dateKeyPlus(n))+'"')).join("")}</div>`;
+ }
+ function fields(r){
+   const date=read(r.date);
+   return `<div class="savepreview">${picture(r)}<div><span class="kindline">${caption(r)} · ${r.layers.length} 件</span><p>${e(Ideas.outfitName(r.layers))}</p></div></div>
+    <div class="field"><label for="outfit-name">这套叫什么</label><input id="outfit-name" maxlength="40" value="${e(title(r))}"></div>
+    <div class="field"><label for="outfit-date">穿搭日期</label><input id="outfit-date" type="date" min="1000-01-01" max="9999-12-31" required value="${date}"></div>${dates(date)}
+    <div class="field"><label for="outfit-note">备注</label><textarea id="outfit-note" maxlength="160" placeholder="例如，周五出门，换双平底鞋">${e(r.note||"")}</textarea></div>`;
+ }
+ function show(r,copying=false){
+   editing={id:r?.id||"",copying};
+   const initial=r?{...r,date:copying?dateKeyPlus(1):r.date}:current();
+   modal(r?(copying?"再安排一天":"编辑搭配"):"保存到搭配簿",fields(initial)+(copying?'<p class="plan-tip">会另存一套，原来的日期和照片都会保留。</p>':""),
+    button("dismiss","","取消","outline")+button(r?"plan-commit":"do-save","ok",r?(copying?"另存到这天":"保存修改"):"保存搭配","primary"),"savebox");
+ }
+ function form(){
+   const d=$("#outfit-date").value;
+   if(!valid(d)){notify("请选择有效的穿搭日期。");$("#outfit-date").focus();return}
+   return {title:limit($("#outfit-name").value,40)||"我的搭配",date:d,note:limit($("#outfit-note").value,160)};
+ }
+ const signature=r=>JSON.stringify([r.person,r.stance,r.result,r.layers.map(l=>[l.id,l.src,l.x,l.y,l.angle,l.scale,l.opacity,l.coatState])]);
+ function different(){
+   const set=new Set();
+   return S.saved.filter(r=>{const k=signature(r);if(set.has(k))return false;set.add(k);return true})
+ }
+ async function commit(r,change,copying=false){
+   if(!change||writing)return;
+   const isNew=!r||copying,entry={...(r||current()),...change,id:isNew?M.uid():r.id};
+   if(copying&&S.saved.some(x=>x.date===entry.date&&signature(x)===signature(entry)&&x.title===entry.title&&x.note===entry.note)){
+     notify("这套已经安排在这一天了。");return
+   }
+   const updated=isNew?[entry,...S.saved]:S.saved.map(x=>x.id===r.id?entry:x);
+   writing=true;
+   try{
+     if(storeLocked)throw Error(storeIssue);
+     await Photos.save({...S,saved:updated});
+     S.saved=updated;
+     storageWarning();
+   }catch(err){storageWarning(err.message);problem(err);return}
+   finally{writing=false}
+   day=entry.date;
+   if(page==="book"){term="";selection=""}
+   dismiss();render();
+   notify(!r?"已保存到搭配簿。":copying?"已安排在 "+entry.date:"已保存修改，试穿图保持不变。");
+ }
+ function calendar(){
+    day=read(day||S.saved.find(r=>valid(r.date))?.date);
+    const ym=day.slice(0,7);
+    const year=Number(day.slice(0,4)),month=Number(day.slice(5,7));
+    const count=new Date(Date.UTC(year,month,0)).getUTCDate();
+    const start=(new Date(ym+"-01T12:00:00Z").getUTCDay()+6)%7;
+    const map=new Map();
+    for(const r of S.saved){
+       if(!r.date?.startsWith(ym))continue;
+       if(!map.has(r.date))map.set(r.date,[]);
+       map.get(r.date).push(r)
+    }
+    const days=Array.from({length:count},(_,i)=>{
+      const k=ym+"-"+String(i+1).padStart(2,"0"),list=map.get(k)||[],look=list[0];
+      const pic=look&&(look.result||look.layers.find(l=>["dresses","tops","outers"].includes(l.category))?.src||look.layers[0]?.src);
+      return `<button data-act="plan-day" class="day-cell${k===dateKey()?" today":""}" data-id="${k}" aria-pressed="${k===day}" aria-label="${k}，${list.length} 套" ${!i?'style="grid-column-start:'+(start+1)+'"':""}>${pic?'<img alt="" loading="lazy" src="'+preview(pic)+'">':""}<b>${i+1}</b>${list.length>1?'<small>'+list.length+'</small>':""}</button>`;
+    }).join("");
+    return `<div class="plan-month"><div class="monthbar">${small("plan-month","left","上个月","-1")}<label>${year} 年 ${month} 月<input type="month" min="1000-01" max="9999-12" value="${ym}" id="goto-month" aria-label="跳转月份"></label>${small("plan-month","right","下个月","1")}${button("plan-day","","今天","outline",dateKey())}</div><div class="plan-cells">${[..."一二三四五六日"].map(x=>'<span>'+x+'</span>').join("")}${days}</div>
+    <div class="plan-row"><strong>${short(day)}${day===dateKey()?" · 今天":""}</strong><span>${map.get(day)?.length||0} 套</span>${S.saved.length?button("plan-add","plus","选一套","textlink"):""}</div></div>`
+ }
+ function article(r){
+  return `<article class="look${selection===r.id?" paired":""}">
+    <button class="lookphoto" data-act="look" data-id="${r.id}">${picture(r)}<span class="badge">${caption(r)}</span></button>
+    <div class="row between"><button class="name" data-act="look" data-id="${r.id}">${e(title(r))}</button>${small("pair","compare",selection===r.id?"取消对比":"选择两套搭配对比",r.id)}</div>
+    <p>${e(r.date===dateKey()||r.date===dateKeyPlus(1)?when(r.date):r.date)} · ${r.layers.length} 件</p></article>`;
+ }
+ function book(){
+    const list=mode==="calendar"?calendar():`<div class="booktools"><label class="search">${icon("search",18)}<input type="search" id="bookterm" maxlength="60" placeholder="搜索搭配、日期或单品" value="${e(term)}" aria-label="搜索搭配"></label></div>`;
+    const visible=S.saved.filter(x=>mode==="calendar"?x.date===day:[x.title,x.date,x.note,...x.layers.map(y=>y.name)].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
+    const empty=S.saved.length?`<div class="empty plan-empty"><div><h3>${mode==="calendar"?"这天还没选衣服":"没有匹配的搭配"}</h3>${mode==="calendar"?'<p>从搭配簿选一套，原来的日期会保留。</p>':button("plan-search-reset","","清除搜索","outline")}</div></div>`:
+     `<div class="empty plan-first"><div>${S.layers.length&&S.result?'<div class="showpic">'+picture(current())+'</div>':icon("book",50)}<h3>喜欢今天这身吗？</h3><p>把搭配存到日历里，出门前就知道穿什么。</p>${button("plan-start","bookmark",S.layers.length?"保存当前搭配":"去试衣间","primary")}</div></div>`;
+    return `<section class="book"><div class="sectionhead"><div class="sectiontitle"><h1>搭配簿</h1><span>${S.saved.length} 套</span></div>${button("page","plus","搭一套","primary","fitting")}</div>
+       <div class="book-modes">${[["album","tiles","全部搭配"],["calendar","calendar","穿搭日历"]].map(([k,ic,n])=>button("book-mode",ic,n,"",k,"",'aria-pressed="'+(mode===k)+'"')).join("")}</div>${list}
+       ${selection?button("unpair","x","已选 1 套，再选一套对比","outline cancel-pair"):""}
+       <div class="lookgrid">${visible.length?visible.map(article).join(""):empty}</div></section>`;
+ }
+
+ function mark(){
+    $$(".date-jumps button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===$("#outfit-date").value)));
+ }
+ async function action(a,id){
+    const r=S.saved.find(x=>x.id===id);
+    switch(a){
+      case "book-mode":mode=id;term="";selection="";break;
+      case "plan-month":{
+        const date=new Date(read(day)+"T12:00:00Z");date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+Number(id));
+        const next=date.toISOString().slice(0,10);
+        if(valid(next))day=next;
+        break;
+      }
+      case "plan-day":day=read(id);break;
+      case "plan-add":{
+         const options=different().map(g=>`<button data-act="plan-choose" data-id="${g.id}" class="plan-choose"><span class="showpic">${picture(g)}</span><b>${e(title(g))}</b></button>`);
+         modal("选一套 · "+short(day),'<div class="plan-chooser">'+options.join("")+'</div>',button("dismiss","","取消","outline"),"planbox");
+         return
+      }
+      case "plan-choose":if(r)return commit(r,{date:read(day)},true);return;
+      case "plan-edit":case "plan-copy":if(r)show(r,a==="plan-copy");return;
+      case "plan-start":
+        redirect("fitting");
+        if(S.layers.length&&await TryRoom.ready()){
+           if(modeOf(S)==="origin")return notify("先切换到试穿，确认搭配效果。");
+           show();if(mode==="calendar"){$("#outfit-date").value=read(day);mark()}
+        }
+        return;
+      case "plan-shortcut":$("#outfit-date").value=read(id);mark();return;
+      case "plan-commit":{
+         const existing=S.saved.find(x=>x.id===editing?.id);
+         if(!existing)return notify("请重新打开这套搭配再编辑。");
+         return commit(existing,form(),editing.copying);
+      }
+      case "plan-search-reset":term="";break;
+      default:return
+    }
+    render();
+ }
+ document.addEventListener("change",({target})=>{
+    if(target.id==="outfit-date")mark();
+    if(target.id==="goto-month"&&valid(target.value+"-01")){
+      day=target.value+"-01";render()
+    }
+ });
+ return {book,action,show,reset,clear,save:()=>commit(null,form())};
+})();
+
+
+// card.js
+// A flattened, clothing-only postcard. The woven hem survives normal resizing
+// and JPEG export. It contains fixed-size fields, never file references, text,
+// URLs, user IDs or original images. The clothes are read from the visible print.
+const OutfitCard = (() => {
+  const W = 1080, H = 1440, ink = "#153e33";
+  // Use the default mint paper unless a piece has a matching fabric colour.
+  const papers = [[227, 238, 232], [244, 230, 206], [209, 223, 239], [197, 221, 208]];
+  const distance = (p, k, m) =>
+    Math.max(Math.abs(p[k] - m[0]), Math.abs(p[k + 1] - m[1]), Math.abs(p[k + 2] - m[2]));
+  // The order is part of the file format. New catalogues must not renumber it.
+  const categories = ["tops", "bottoms", "dresses", "outers", "extras", "shoes"];
+  const samples = ["", "poppy", "mist", "stripe", "indigo", "pleat", "coffee", "trench", "ballet", "saddle"];
+  const sample = n => n && DEMO.find(g => g.id === "demo-" + samples[n]);
+  function check(ok) {
+    if (!ok) throw Error("没读到完整的搭配卡。请选饭饭衣橱保存的整张图片，保留下方的绿色织纹。");
+  }
+  function validate(list) {
+    check(Array.isArray(list) && list.length >= 1 && list.length <= 5);
+    const kinds = new Set(list.map(g => g.category));
+    check(kinds.size === list.length && list.every(g => categories.includes(g.category)));
+    check(!kinds.has("dresses") || !(kinds.has("tops") || kinds.has("bottoms")));
+  }
+  async function image(src) {
+    check(typeof src === "string" && src.length < 24000000 &&
+      /^data:image\/(?:png|jpeg|webp);base64,/.test(src));
+    const im = await Photos.img(src);
+    check(im.width && im.height && im.width * im.height <= 18000000);
+    return im;
+  }
+  // Hash a fixed-size rendering rather than the source file or its metadata.
+  // The same piece keeps its key across different layouts and transports.
+  function identify(im, costs) {
+    const c = Photos.make(80, 80), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(im, 0, 0, 80, 80);
+    const p = g.getImageData(0, 0, 80, 80).data;
+    let hash = 2166136261, clear = 0, solid = 0;
+    for (let i = 0; i < p.length; i += 4) {
+      if (p[i + 3] < 12) clear++;
+      if (p[i + 3] > 127) {
+        solid++;
+        for (let m = 0; m < papers.length; m++) {
+          const d = distance(p, i, papers[m]);
+          if (d < 24) costs[m] += 24 - d;
+        }
+      }
+      for (let j = i; j < i + 4; j++) hash = Math.imul(hash ^ p[j], 16777619);
+    }
+    c.width = 1;
+    check(solid > 0);
+    return { hash: hash >>> 0, cutout: clear > 1 };
+  }
+  // Fit taller pieces in the full-height column whenever possible.
+  // Both encoder and decoder compute these same non-overlapping rectangles.
+  function layout(list) {
+    const n = list.length, order = list.slice();
+    if (n >= 3) {
+      const tall = order.findIndex(g => g.category === "bottoms" || g.category === "dresses");
+      if (tall >= 0) order.unshift(...order.splice(tall, 1));
+    }
+    const plans = {
+      1: [[100, 184, 880, 966]],
+      2: [[40, 200, 500, 922], [540, 200, 500, 922]],
+      3: [[44, 170, 494, 988], [536, 170, 500, 483], [536, 675, 500, 483]],
+      4: [[36, 170, 408, 988], [444, 170, 600, 483], [444, 675, 300, 483], [744, 675, 300, 483]],
+      5: [[390, 170, 300, 988], [30, 170, 360, 483], [690, 170, 360, 483],
+          [30, 675, 360, 483], [690, 675, 360, 483]],
+    };
+    for (let i = 0; i < n; i++) {
+      const g = order[i], [x, y, w, h] = plans[n][i];
+      const ratio = g.aspect / (65535 - g.aspect);
+      const mw = w - 40, mh = h - 85;
+      const width = Math.round(Math.min(mw, mh * ratio));
+      const height = Math.round(Math.min(mh, mw / ratio));
+      check(width > 1 && height > 1);
+      const cx = x + w / 2, top = Math.round(y + (mh - height) / 2 + 10);
+      g.box = [Math.round(cx - width / 2), top, width, height];
+      g.label = [cx, top + height + 46];
+    }
+  }
+  // Two signature bytes, one version/flags byte, five 7-byte piece records
+  // and a CRC-16. A damaged or partial label must fail before any crop is used.
+  function checksum(bytes) {
+    let sum = 65535;
+    for (let i = 0; i < 38; i++) {
+      sum ^= bytes[i] << 8;
+      for (let j = 0; j < 8; j++) sum = (sum << 1) ^ ((sum & 32768) ? 0x1021 : 0);
+    }
+    return sum & 65535;
+  }
+  function pack(list, coat, tone) {
+    const b = new Uint8Array(40), view = new DataView(b.buffer);
+    b.set([70, 70, (tone << 5) | 16 | (coat === "closed" ? 8 : 0) | list.length]);
+    list.forEach((g, i) => {
+      const offset = i * 7 + 3;
+      b[offset] = (categories.indexOf(g.category) << 5) | (g.cutout ? 16 : 0) | g.code;
+      view.setUint16(offset + 1, g.aspect);
+      view.setUint32(offset + 3, g.hash);
+    });
+    view.setUint16(38, checksum(b));
+    return b;
+  }
+  function unpack(b) {
+    const view = new DataView(b.buffer), count = b[2] & 7, list = [];
+    check(b[0] === 70 && b[1] === 70 && (b[2] & 144) === 16 && count >= 1 &&
+      count <= 5 && view.getUint16(38) === checksum(b));
+    for (let i = 0; i < count; i++) {
+      const offset = i * 7 + 3, bits = b[offset], code = bits & 15;
+      const category = categories[bits >> 5], aspect = view.getUint16(offset + 1);
+      check(aspect > 0 && aspect < 65535 && (!code || sample(code)?.category === category));
+      list.push({ category, code, cutout: !!(bits & 16), aspect, hash: view.getUint32(offset + 3) });
+    }
+    validate(list);
+    return { list, coat: b[2] & 8 ? "closed" : "open", tone: b[2] >> 5 };
+  }
+  function weave(fn) {
+    for (let i = 0; i < 320; i++) {
+      const col = i % 80, row = Math.floor(i / 80);
+      fn(60 + col * 12, 1356 + row * 12, i >> 3, 1 << (i & 7), ((col + row) & 2) > 0);
+    }
+  }
+  function printHem(ctx, bytes) {
+    ctx.fillStyle = "#cde6c8";
+    weave((x, y, i, mask, flip) => {
+      if (!!(bytes[i] & mask) !== flip) ctx.fillRect(x + 1, y + 1, 10, 10);
+    });
+  }
+  function readHem(ctx) {
+    const b = new Uint8Array(40), p = ctx.getImageData(0, 1356, W, 48).data;
+    weave((x, y, i, mask, flip) => {
+      let light = 0;
+      for (let r = 4; r < 8; r++) for (let c = 4; c < 8; c++) {
+        const k = ((y + r - 1356) * W + x + c) * 4;
+        light += p[k] + 2 * p[k + 1] + p[k + 2];
+      }
+      if ((light > 131 * 64) !== flip) b[i] |= mask;
+    });
+    return unpack(b);
+  }
+  function typography(ctx, text, x, y, size, weight, color = ink, align = "left") {
+    ctx.font = weight + " " + size + 'px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+  function stationery(ctx, n, tone) {
+    ctx.fillStyle = "rgb(" + papers[tone].join(",") + ")";
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(58, 50);
+    ctx.scale(1.75, 1.75);
+    ctx.fillStyle = ink;
+    ctx.fill(new Path2D("M22 0C10 0 2 8 2 22v15c0 3 2 5 5 5h30c3 0 5-2 5-5V22C42 8 34 0 22 0Z"));
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.strokeStyle = "#fffcec";
+    ctx.stroke(new Path2D("M17.5 14a4.5 4.5 0 1 1 6.6 4C22.4 19 22 19.2 22 21L10 28c-1 .7-.7 2 .5 2h23c1.2 0 1.5-1.3.5-2L22 21"));
+    ctx.fillStyle = "#f6e48f";
+    ctx.fill(new Path2D("M32 9c0 3 1 4 4 4-3 .5-4 1-4 4-.5-3-1-3.5-4-4 3 0 3.5-1 4-4"));
+    ctx.restore();
+    typography(ctx, "饭饭衣橱", 155, 86, 51, 700);
+    typography(ctx, "搭配卡  /  " + n + " 件", 1016, 89, 36, 540, ink, "right");
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 1182, W, H - 1182);
+    typography(ctx, "存下这张图，换你来试穿", 60, 1236, 47, 620, "#fffefa");
+    typography(ctx, "打开饭饭衣橱，点「互传」→「收搭配」从相册选图", 60, 1303, 35, 480, "#e4f1e3");
+  }
+  async function draw(pieces, coat = "open") {
+    validate(pieces);
+    const c = Photos.make(W, H), ctx = c.getContext("2d"), list = [];
+    ctx.imageSmoothingQuality = "high";
+    const costs = [0, 600, 600, 700];
+    for (const { category, src, id } of pieces) {
+      const code = Math.max(0, samples.findIndex(s => "demo-" + s === id));
+      const demo = sample(code);
+      check(!code || demo?.category === category);
+      const im = await image(demo ? Photos.src(demo.src) : src);
+      const aspect = Math.round(65535 * im.width / (im.width + im.height));
+      const mark = demo ? { cutout: true, hash: 0 } : identify(im, costs);
+      list.push({ category, code, im, aspect, ...mark });
+    }
+    list.sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category));
+    const tone = costs.indexOf(Math.min(...costs));
+    stationery(ctx, pieces.length, tone);
+    layout(list);
+    for (const g of list) {
+      ctx.drawImage(g.im, ...g.box);
+      const label = g.category === "outers" ? (coat === "closed" ? "外套 · 扣上" : "外套 · 敞开") : M.slot(g.category).label;
+      typography(ctx, label, ...g.label, 34, 540, ink, "center");
+    }
+    printHem(ctx, pack(list, coat, tone));
+    const url = c.toDataURL("image/png");
+    c.width = 1;
+    check(url.startsWith("data:image/png;base64,"));
+    return url;
+  }
+  function cut(ctx, g, tone) {
+    const [x, y, w, h] = g.box, c = Photos.make(w, h), data = ctx.getImageData(x, y, w, h);
+    const pixels = data.data;
+    if (g.cutout) {
+      // JPEG interpolation bleeds the paper tint into partially opaque pixels.
+      // At a cut edge, estimate coverage using the nearest solid fabric, then
+      // subtract the paper contribution. Leave interior texture untouched.
+      const m = papers[tone], diff = new Uint8Array(w * h);
+      for (let i = 0; i < diff.length; i++) diff[i] = distance(pixels, 4 * i, m);
+      for (let i = 0; i < diff.length; i++) {
+        const k = 4 * i, d = diff[i];
+        if (d <= 10) {
+          pixels[k + 3] = 0;
+          continue;
+        }
+        if (d > 212) continue;
+        const u = i % w, v = Math.floor(i / w);
+        let low = d, high = d, clear = 0;
+        for (let dy = -2; dy <= 2; dy += 2) for (let dx = -2; dx <= 2; dx += 2) {
+          const value = u + dx < 0 || u + dx >= w || v + dy < 0 || v + dy >= h
+            ? 0 : diff[i + dy * w + dx];
+          low = Math.min(low, value);
+          high = Math.max(high, value);
+          if (value <= 10) clear++;
+        }
+        if (d < 19 && clear >= 2 || d < 25 && clear >= 5) {
+          pixels[k + 3] = 0;
+          continue;
+        }
+        if (low > 10 || d > high * 0.92) continue;
+        const a = Math.min(1, (d - 8) / Math.max(16, high * 0.95 - 8));
+        pixels[k + 3] = a < 0.08 ? 0 : a * 255;
+        for (let ch = 0; ch < 3; ch++)
+          pixels[k + ch] = m[ch] + (pixels[k + ch] - m[ch]) / a;
+      }
+    }
+    c.getContext("2d").putImageData(data, 0, 0);
+    const url = Photos.encode(c);
+    c.width = 1;
+    return url;
+  }
+  async function read(src) {
+    const im = await image(src);
+    check(im.width >= 360 && Math.abs(im.width * 4 / im.height - 3) < 0.01);
+    const c = Photos.make(W, H), ctx = c.getContext("2d", { willReadFrequently: true });
+    try {
+      ctx.drawImage(im, 0, 0, W, H);
+      const { list, coat, tone } = readHem(ctx);
+      layout(list);
+      const pieces = list.map(g => {
+        const demo = sample(g.code);
+        const id = demo ? demo.id : "mix-" + g.category + "-" + g.hash.toString(16).padStart(8, "0");
+        return { id, category: g.category, src: demo ? Photos.src(demo.src) : cut(ctx, g, tone) };
+      });
+      return { pieces, coat };
+    } finally {
+      c.width = 1;
+    }
+  }
+  return { draw, read };
+})();
+
+
+// exchange.js
+"use strict";
+// A recipient never opens the sender's library. Only built-in garments have
+// public links. User garments travel as the visible print in a flattened PNG.
+const Exchange = (() => {
+  let state = null, generation = 0;
+  const validKey = (k, cat) => typeof k === "string" &&
+    /^mix-[a-z]+-[0-9a-f]{8}$/.test(k) && k.split("-")[1] === cat;
+  const demo = id => DEMO.find(i => i.id === id);
+  const clear = () => { generation++; state = null; };
+  const active = n => n === generation && !!state && sheet.open && sheet.classList.contains("mixbox");
+  const mobileShare = onApplePhone || inWeChat || /Android/i.test(navigator.userAgent);
+  const selected = () => state.list.filter((_,i) => !state.skip.has(i));
+  const stored = p => demo(p.id) || S.basket.find(g => g.mixKey === p.id && g.category === p.category);
+  function open(look) {
+    const list = look.layers.map(l => ({id:l.id,category:l.category,src:Photos.src(l.src)}));
+    state = {list, coat:Drape.state(look)||"open", skip:new Set(), oldId:look.id||""};
+    if (list.length) send(); else receive();
+  }
+  function tabs(incoming) {
+    return `<div class="mix-switch" role="group" aria-label="互传方式">
+      ${button("mix-out","send","发搭配","","","",'aria-pressed="'+!incoming+'"')}
+      ${button("mix-in","photo","收搭配","","","",'aria-pressed="'+incoming+'"')}
+    </div>`;
+  }
+  function strip(incoming) {
+    return '<div class="mix-pieces">'+state.list.map((p,i) => {
+      const on = !state.skip.has(i), known = incoming && stored(p);
+      const name = label(p.category);
+      const tag = !incoming ? "" : demo(p.id) ? "示例" : known ? "已有" : "新";
+      return `<button data-act="mix-select" data-id="${i}" aria-pressed="${on}" aria-label="${name} ${tag}">
+        <span><img alt="" src="${p.src}">${on?icon("ok",15):""}</span>
+        <b>${name}</b>${tag?'<small>'+tag+'</small>':""}</button>`;
+    }).join("")+"</div>";
+  }
+  function linkFor(list) {
+    if (!list.length || !list.every(p=>demo(p.id)?.category===p.category)) return "";
+    return POCKET_URL+"#mix="+[state.coat==="closed"?"1c":"1o",...list.map(p=>p.id.slice(5))].join(".");
+  }
+  function send() {
+    const n = ++generation;
+    state.mode = "out"; state.url = "";
+    const list = selected();
+    if (!state.list.length) {
+      modal("搭配互传",tabs(false)+'<div class="mix-blank"><h3>试衣间还没选衣服</h3><p>先穿上一件，或从搭配簿里打开想发的那套。</p></div>',
+        button("mix-dress","hanger","去选衣服","primary"),"mixbox");
+      return;
+    }
+    const link = linkFor(list);
+    const extra = link ? '<input id="mix-link" readonly aria-label="示例搭配链接" value="'+link+'" hidden>' : "";
+    modal("搭配互传",tabs(false)+
+      `<div class="mix-send"><div class="mix-paper"><img id="share-art" alt="即将分享的搭配卡" hidden><span role="status">正在排好单品…</span></div>
+      <div class="mix-tools"><p>点单品可取消分享</p>${strip(false)}
+      <p class="mix-hint">只发卡上的单品图。请先检查图里有没有人脸或地址。</p>${extra}</div></div>`,
+      (link ? button("mix-copy","link","复制搭配链接","outline") : button("mix-home","link","复制应用网址","outline"))+
+        button("mix-download",mobileShare?"send":"download",mobileShare?"保存或转发":"保存搭配卡","primary","","","disabled"),"mixbox");
+    OutfitCard.draw(list,state.coat).then(async url=>{
+      if(!active(n))return;
+      const im=$("#share-art");
+      im.src=url;
+      if(im.decode)await im.decode().catch(()=>{});
+      if(!active(n))return;
+      state.url=url;
+      im.nextElementSibling.hidden=true;
+      im.hidden=false; im.dataset.ready="1";
+      $('[data-act="mix-download"]').disabled=false;
+    }).catch(()=>{if(active(n))$(".mix-paper span").textContent="卡片生成失败，请检查单品图或减少件数。"});
+  }
+  function receive(issue="",busy=false) {
+    generation++; state.mode="in"; state.url="";
+    modal("搭配互传",tabs(true)+
+      `<section class="mix-blank">${icon("photo",44)}<h3>${busy?"正在识别单品…":"从相册接收搭配"}</h3>
+      <p>把朋友发来的搭配卡存到相册，保留底部绿色织纹。选图后可挑单品试穿。</p>
+      ${issue?'<p class="mix-issue" role="alert">'+e(issue)+'</p>':""}
+      <input hidden type="file" id="mix-file" accept="image/png,image/jpeg,image/webp"></section>`,
+      button("mix-choose","photo","选择搭配卡","primary","","",busy?"disabled":""),"mixbox");
+    $("#mix-file").onchange = ev=>loadFile(ev.target.files[0]);
+  }
+  async function loadFile(file) {
+    if(!file || !state || writing)return;
+    receive("",true);
+    const n=generation;
+    try {
+      if(file.size>16*1024*1024 || (file.type && !/^image\/(jpeg|png|webp)$/i.test(file.type))) throw Error();
+      const raw=await new Promise((ok,no)=>{
+        const reader=new FileReader();
+        reader.onload=()=>ok(reader.result);reader.onerror=()=>no(reader.error);
+        reader.readAsDataURL(file);
+      });
+      if(!active(n))return;
+      const card=await OutfitCard.read(raw);
+      if(active(n))previewCard(card);
+    } catch(_) {
+      if(active(n))receive("没认出这张卡。请选饭饭衣橱导出的完整图片，或让朋友发原图。");
+    }
+  }
+  function previewCard(card) {
+    generation++;
+    state={...state,list:card.pieces,coat:card.coat,skip:new Set(),mode:"preview",overlay:false,modeChosen:false};
+    review();
+  }
+  function review() {
+    const chosen=selected(), count=chosen.filter(p=>!stored(p)).length;
+    const note=count ? `${count} 件新单品会加入「想买」，可以在衣橱里修改。${count<chosen.length?"已有单品和示例不会重复添加。":""}` : "全部使用已有单品或示例，不新增衣物。";
+    const options = S.layers.length ?
+      `<div class="mix-switch mix-options" role="group" aria-label="试穿方式">${button("mix-mode","","只穿选中的","","only","",'aria-pressed="'+!state.overlay+'"')}${button("mix-mode","","配我身上的","","over","",'aria-pressed="'+state.overlay+'"')}</div>`:"";
+    modal("收到一套搭配",`<div class="mix-review"><div><strong>挑想试的单品</strong><span>已选 ${chosen.length} 件</span></div>${strip(true)}
+      ${options}<p>${state.overlay?"只替换对应部位，连衣裙与上下装互换。":"用你当前的人像重新试穿。"}${note}</p></div>`,
+      button("mix-in","photo","换张卡","outline")+button("mix-use","hanger","试穿这套","primary","","",chosen.length?"":"disabled"),"mixbox");
+  }
+  async function use() {
+    const picked=selected();
+    if(!picked.length||storeLocked)return notify(storeIssue||"请选择想试的衣服。");
+    const overlay=state.overlay, coat=state.coat;
+    const fresh=[], pieces=[];
+    for (const p of picked) {
+      const existing=stored(p);
+      if(existing){pieces.push(existing);continue}
+      if(!validKey(p.id,p.category))throw Error("单品标记不完整，请选择原图。");
+      const g={id:"mine-"+M.uid(),category:p.category,name:"朋友的"+label(p.category),mixKey:p.id,
+        method:"搭配卡",wish:true,brand:"",color:"",note:"",size:"",orderSource:"",sourceUrl:"",referencePhoto:""};
+      fresh.push({g,src:p.src});pieces.push(g);
+    }
+    let next=overlay?copy(S.layers):[];
+    for(const g of pieces){
+      next=M.wear(next,g);
+      const i=next.findIndex(l=>l.id===g.id);
+      const held=S.layers.find(l=>l.id===g.id&&l.locked);
+      next[i]=held?{...held}:align(M.newLayer(g));
+      if(g.category==="outers"&&!held)next[i].coatState=coat;
+    }
+    if(S.layers.some(l=>l.locked&&!next.some(k=>k.id===l.id)) &&
+       !(await ask("替换已固定的单品？","这次试穿会换掉固定的衣物。可以在试衣间撤销。","换掉并试穿")))return;
+    writing=true;
+    try{
+      const sizes=await Promise.all(fresh.map(({src})=>Photos.img(src)));
+      // Stage the import and outfit in a single transaction. A stale tab,
+      // invalid photo or storage error must leave the current look intact.
+      TryRoom.cancel();
+      fresh.forEach(({g,src},i)=>{
+        g.aspect=sizes[i].naturalWidth/sizes[i].naturalHeight;
+        g.src=g.original=Photos.retain(src);
+      });
+      const draft={...S,basket:[...fresh.map(p=>p.g),...S.basket],layers:next,result:"",method:"",mode:"result"};
+      await Photos.save(draft);
+      checkpoint(); TryRoom.changing();
+      S=draft; storageWarning();
+      dismiss();redirect("fitting");
+      notify(fresh.length?`已加入想买清单 ${fresh.length} 件，正在试穿。`:"已换上搭配，可点撤销返回上一套。");
+    }catch(err){
+      Photos.purge({S,undo});TryRoom.auto();problem(err);
+    }finally{writing=false}
+  }
+  async function copyLink(url,isCard) {
+    try {
+      await navigator.clipboard.writeText(url);
+      notify(isCard?"已复制，朋友打开后就能试穿。":"已复制空应用网址。把它和卡片一起发给朋友。");
+    }catch(_){
+      let input=$("#mix-link");
+      if(!input) {
+        input=document.createElement("input");input.id="mix-link";input.readOnly=true;
+        input.setAttribute("aria-label","应用网址");$(".mix-tools").append(input);
+      }
+      input.value=url;input.hidden=false;input.focus();input.select();input.setSelectionRange(0,url.length);
+      notify("请长按选中的网址，点「复制」。");
+    }
+  }
+  function fromAddress(){
+    const hash=location.hash;
+    if(!hash.startsWith("#mix="))return;
+    try{history.replaceState(history.state,"",location.pathname+location.search)}catch(_){}
+    if(sheet.open||confirmBox.open||working||writing||edit||drag){
+      notify("请先完成当前操作，再打开搭配链接。");return;
+    }
+    if(!/^#mix=1[oc](\.[a-z]+){1,5}$/.test(hash)||hash.length>72)return notify("这个搭配链接不完整。");
+    const [flag,...keys]=hash.slice(5).split(".");
+    const garments=keys.map(k=>demo("demo-"+k));
+    if(garments.some(g=>!g))return notify("链接中有未识别的单品。");
+    const cats=new Set(garments.map(g=>g.category));
+    if(cats.size!==keys.length||(cats.has("dresses")&&(cats.has("tops")||cats.has("bottoms"))))return notify("请检查搭配链接。");
+    const pieces=garments.map(g=>({id:g.id,category:g.category,src:Photos.src(g.src)}));
+    state={};
+    previewCard({pieces,coat:flag==="1c"?"closed":"open"});
+  }
+  function listen(){window.addEventListener("hashchange",fromAddress);fromAddress()}
+  async function action(a,id,saved){
+    if(a==="exchange"||a==="open-exchange")return open(saved||current());
+    if(!state||!sheet.open||!sheet.classList.contains("mixbox"))return;
+    switch(a){
+      case "mix-in":return receive();
+      case "mix-out":return open(S.saved.find(r=>r.id===state.oldId)||current());
+      case "mix-dress":dismiss();return redirect("fitting");
+      case "mix-choose":$("#mix-file").click();return;
+      case "mix-mode":state.modeChosen=true;state.overlay=id==="over";return review();
+      case "mix-select":{
+        const i=Number(id);
+        if(state.skip.has(i))state.skip.delete(i);
+        else if(state.mode==="out"&&selected().length===1)return notify("至少选一件才能发搭配。");
+        else state.skip.add(i);
+        if(state.mode==="preview"){
+          if(!state.modeChosen)state.overlay=state.skip.size>0;
+          return review();
+        }
+        return send();
+      }
+      case "mix-use":if(state.mode==="preview")return use();return;
+      case "mix-copy":{const u=linkFor(selected());if(u)return copyLink(u,true);return}
+      case "mix-home":return copyLink(POCKET_URL,false);
+      case "mix-download":{
+        if(!state.url||state.mode!=="out")return;
+        const binary=atob(state.url.split(",")[1]),bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        if(inWeChat)notify("也可以长按卡片，保存图片或发给朋友。");
+        return Photos.download(new Blob([bytes],{type:"image/png"}),"饭饭衣橱-搭配卡.png",!mobileShare);
+      }
+    }
+  }
+  return {action,loadFile,listen,clear,validKey};
+})();
 
 
 // app.js
@@ -7571,6 +8662,7 @@ function restoreState(raw) {
     names.add(b.id);
     return {
       id: b.id,
+      mixKey: Exchange.validKey(b.mixKey,b.category) ? b.mixKey : "",
       name: limit(b.name, 64) || "我的单品",
       category: cat(b.category),
       color: limit(b.color, 24),
@@ -7706,6 +8798,7 @@ async function replaceData(next, restore = false) {
   TryRoom.cancel(true);
   await task(restore ? "正在恢复衣橱" : "正在更新衣橱", "完成前请保持窗口打开。", () => Photos.save(next));
   S = next;
+  if(restore){Wardrobe.reset();Planner.reset();term="";filter=kind="all";window.scrollTo(0,0)}
   TryRoom.hydrated();
   undo = null;
   comparing = null;
@@ -7719,15 +8812,18 @@ async function replaceData(next, restore = false) {
 }
 function redirect(p) {
   if (!pages.some((v) => v[0] === p)) return;
+  Wardrobe.leave();
   filter = "all";
   term = "";
   kind = "all";
   if (S.mode === "mix" && !TryRoom.isManual()) S.mode = S.layers.length ? "result" : "origin";
   page = p;
+  Wardrobe.enter();
   focusId = "";
   selection = "";
   window.scrollTo(0, 0);
   render();
+  Wardrobe.jump();
 }
 function modal(title, content, footer = "", cls = "") {
   const previousNotice = $("#toast");
@@ -7742,6 +8838,9 @@ function modal(title, content, footer = "", cls = "") {
 function dismiss() {
   if (working) return;
   BodyForm.clear();
+  Ideas.clear();
+  Planner.clear();
+  Exchange.clear();
   if (orderFlow) releaseOrders();
   if (sheet.open) sheet.close();
   sheet.innerHTML = "";
@@ -8006,6 +9105,7 @@ function nav() {
       .join("") +
     "</nav>" +
     '<div class="session">' +
+    button(page==="fitting"?"exchange":"open-exchange", "share", "互传", "receipt-entry mix-entry") +
     button("orders", "receipt", "订单导入", "receipt-entry") +
     small("settings", "gear", "设置与备份") +
     '</div></div></header><div id="storeIssue" ' +
@@ -8143,7 +9243,7 @@ function mirror() {
     "</div>" +
     lapels +
     (fitted && chosenTopBottom() && !S.layers.some((l) => l.category === "outers")
-      ? button("tuck", "swap", S.method === "tuck" ? "放下衣摆" : "收进裤腰", "floatbtn tuck")
+      ? button("tuck", "swap", S.method === "tuck" ? "放下衣摆" : /裙|skirt/i.test(look.layers.find(l=>l.category==="bottoms")?.name||"")?"收进裙腰":"收进裤腰", "floatbtn tuck")
       : "") +
     '</div><div class="pick-line">' +
     switcher(look) +
@@ -8167,9 +9267,10 @@ function mirror() {
         "</button>") +
     "</div></div>" +
     '<div class="actionbar">' +
-    button("compare", "compare", S.pin ? "看对比" : "对比", "outline") +
-    button("poses", "profile", "换姿势", "outline") +
-    button("save", "book", "保存搭配", "primary") +
+    button("ideas","spark","帮我搭","ideas-entry") +
+    button("poses", "pose", "换姿势", "quiet-action") +
+    button("compare", "compare", S.pin ? "看对比" : "对比", "quiet-action compare-entry") +
+    button("save", "bookmark", "保存搭配", "primary") +
     "</div></section>"
   );
 }
@@ -8192,6 +9293,7 @@ function matching() {
     )
       return false;
     if (filter !== "all" && filter !== i.category) return false;
+    if(page==="closet"&&!Wardrobe.match(i))return false;
     return (
       !query ||
       [
@@ -8257,19 +9359,19 @@ function quantityLabel() {
   const list = matching();
   const count = list.filter((i) => !i.demo).length;
   if (!count && list.length) return "示例 " + list.length + " 件";
-  return count + " 件";
+  return count + " 件" + (count<list.length ? " · 示例 " + (list.length-count) + " 件" : "");
 }
 function rack() {
   const closet = page === "closet",
     owned = S.basket.filter((i) => !i.wish).length;
   return `<section class="rack ${closet ? "closet" : ""}">
-    <div class="sectionhead"><div class="sectiontitle"><h1>${closet ? "我的衣橱" : "挑选单品"}</h1><span id="quantity">${quantityLabel()}</span></div>
+    <div class="sectionhead"><div class="sectiontitle"><h1>${closet ? "我的衣橱" : "挑选单品"}</h1></div>
     <div class="row">${closet ? button("page", "bag", "网上找衣", "outline hide-small", "discover") : ""}${button("add", "plus", "添加衣物", "primary add")}</div></div>
-    ${closet ? '<p class="intro">已拥有 ' + owned + " 件，想买 " + (S.basket.length - owned) + " 件。" + (S.demo ? "示例单品不计入你的衣物。" : "") + "</p>" : ""}
+    ${closet ? '<div class="wardrobe-counts">'+button("closet-source","","已拥有 "+owned,"", "mine","","aria-pressed="+(kind==="mine"))+button("closet-source","","想买 "+(S.basket.length-owned),"","wishlist","","aria-pressed="+(kind==="wishlist"))+button("closet-source","","喜欢 "+S.stars.length,"","favorite","","aria-pressed="+(kind==="favorite"))+'</div>' : ""}
     ${closet ? "" : '<div class="position-tools">' + controls(chosen(focusId)) + "</div>"}
     <div class="searchrow"><label class="search">${icon("search", 18)}<input id="term" type="search" placeholder="搜索名称、颜色或品牌" value="${e(term)}" maxlength="60" autocomplete="off" aria-label="搜索单品"></label>${selectKind()}${button("showstars", "heart", "", "outline round favorite" + (kind === "favorite" ? " liked" : ""), "", "只看喜欢的单品", 'aria-pressed="' + (kind === "favorite") + '"')}</div>
-    ${filters(filter)}
-    <div id="grid" class="grid">${gridHtml()}</div>
+    ${filters(filter)}${Wardrobe.bar()}
+    <div id="grid" class="grid${Wardrobe.size()}">${gridHtml()}</div>
   </section>`;
 }
 function updateGrid() {
@@ -8278,30 +9380,9 @@ function updateGrid() {
   grid.innerHTML = gridHtml();
   grid.scrollTop = 0;
   $("#quantity").textContent = quantityLabel();
+  $(".clear-filters").hidden=!Wardrobe.isFiltered();
 }
-function book() {
-  const visible = S.saved.filter((x) =>
-    [x.title, x.date, x.note, ...x.layers.map((y) => y.name)]
-      .join(" ")
-      .toLowerCase()
-      .includes(term.trim().toLowerCase()),
-  );
-  return `<section class="book"><div class="sectionhead"><div class="sectiontitle"><h1>搭配簿</h1><span>${S.saved.length} 套</span></div>${button("page", "plus", "搭一套", "primary", "fitting")}</div>
-  <div class="booktools"><label class="search">${icon("search", 18)}<input type="search" id="bookterm" maxlength="60" placeholder="搜索搭配、日期或单品" value="${e(term)}" aria-label="搜索搭配"></label>
-  ${selection ? button("unpair", "x", "已选 1 套，再选一套对比", "outline") : ""}</div>
-  <div class="lookgrid">${
-    visible.length
-      ? visible
-          .map(
-            (r) => `<article class="look ${selection === r.id ? "paired" : ""}">
-    <button class="lookphoto" data-act="look" data-id="${r.id}">${picture(r)}<span class="badge">${caption(r)}</span></button>
-    <div class="row between"><button class="name" data-act="look" data-id="${r.id}">${e(r.title)}</button>${small("pair", "compare", selection === r.id ? "取消对比" : "选择两套搭配对比", r.id)}</div>
-    <p>${e(r.date)} · ${r.layers.length} 件</p></article>`,
-          )
-          .join("")
-      : `<div class="empty"><div>${icon("book", 55)}<h3>${term ? "没有匹配的搭配" : "把喜欢的这一身留下来"}</h3><p>在试衣间保存后，随时可以回来换一件、对比两套。</p>${button("page", "mirror", "去试衣间", "primary", "fitting")}</div></div>`
-  }</div></section>`;
-}
+function book() {return Planner.book()}
 function shopLabel(title, category) {
   if (/[\u4e00-\u9fa5]/.test(title)) return title;
   const type = [
@@ -8388,9 +9469,10 @@ function feedGrid() {
 }
 function discover() {
   return `<section class="discover"><div class="sectionhead"><h1>网上找衣</h1>${button("file-wish", "photo", "导入截图", "outline")}</div>
+    ${!feed.shop&&S.demo?'<div class="discover-first"><h2>挑个场合试一套</h2><small>示例搭配</small></div>'+Ideas.teaser():""}
     <section class="urlpanel">
       <h3>从链接选衣</h3>
-      <div class="row"><label class="search">${icon("link")}<input id="productlink" aria-label="商品链接" placeholder="品牌商品页或图片网址" value="${e(feed.link)}" maxlength="8192"></label>${button("import", "download", "提取主图", "primary")}</div>
+      <div class="row"><label class="search">${icon("link")}<input id="productlink" aria-label="商品链接" placeholder="粘贴商品链接" value="${e(feed.link)}" maxlength="8192"></label>${button("import", "download", "提取主图", "primary")}</div>
       <p>支持下方品牌的商品页和部分公开图片。淘宝、京东、拼多多可用商品截图或订单导入。</p>
     </section>
     <div class="shophead"><h2>逛品牌衣架</h2><div class="row websearch"><label class="search">${icon("search", 16)}<input id="query" maxlength="60" value="${e(feed.query)}" placeholder="输入想找的款式" aria-label="去购物网站搜索"></label>${button("searchweb", "outside", "淘宝", "outline", "tb")}${button("searchweb", "outside", "京东", "outline", "jd")}</div></div>
@@ -8408,7 +9490,17 @@ function discover() {
     }
     <div class="shopgrid" id="shopgrid">${feedGrid()}</div></section>`;
 }
+let paintedActor="";
 function render() {
+  // Keep a decoded frame only for the same wearer. A new photograph,
+  // leaving the mirror or clearing the local profile discards it immediately.
+  const actor=page==="fitting"?Figure.actor(S):"";
+  let last=null;
+  if(actor&&actor===paintedActor&&S.mode==="result"){
+    const old=$(".mainframe .basepic");
+    last=old?.naturalWidth?old:$(".mainframe .last-fit");
+  }
+  paintedActor=actor;
   const gx =
     page === "fitting" && app.dataset.page === page && app.dataset.filter === filter
       ? $("#grid")?.scrollLeft || 0
@@ -8429,6 +9521,19 @@ function render() {
   if ($("#grid")) {
     $("#grid").scrollTop = y;
     $("#grid").scrollLeft = gx;
+  }
+  const incoming=$(".mainframe .basepic");
+  if(incoming&&last?.naturalWidth){
+    if(last.src===incoming.src){
+       last.className="basepic";last.alt=incoming.alt;
+       incoming.replaceWith(last);
+    }else if(!incoming.naturalWidth){
+      last.className="last-fit";last.alt="";
+      incoming.after(last);
+      const release=()=>{if(last.parentNode===incoming.parentNode)last.remove()};
+      if(incoming.decode)incoming.decode().then(release,release);
+      else{incoming.onload=release;incoming.onerror=release}
+    }
   }
   sizeFrame();
   TryRoom.auto();
@@ -9094,6 +10199,7 @@ async function persistItem(tryNow) {
         : Photos.retain(photo);
   const selected = chosen(g.id);
   if (old) {
+    if (old.src === g.src && old.category === g.category && old.mixKey) g.mixKey=old.mixKey;
     if (selected && (old.src !== g.src || g.category !== old.category || g.name !== old.name)) {
       if (g.category !== old.category) S.layers = S.layers.filter((l) => l.id !== g.id);
       afterWear();
@@ -9114,6 +10220,7 @@ async function persistItem(tryNow) {
   batch = null;
   dismiss();
   if (page === "discover") feed.link = "";
+  if (page === "closet") { Wardrobe.reset(); window.scrollTo(0,0); }
   term = "";
   filter = "all";
   kind = "all";
@@ -9145,7 +10252,7 @@ function inspect(id, origin = false) {
     ${i.wish ? button("bought", "ok", "已买到，移入我的衣物", "textlink", id) : ""}
     ${i.demo ? "<p>可在设置里隐藏示例。</p>" : button("delete", "trash", "删除单品", "redtext", id)}
     </div></div>`,
-    button("wear-now", "hanger", "去试穿", "primary", id),
+    button("ideas","spark","用它搭","outline",id)+button("wear-now", "hanger", "去试穿", "primary", id),
     "detailbox",
   );
 }
@@ -9190,38 +10297,17 @@ function promptSave() {
   const look = current();
   if (!look.layers.length) return notify("选好单品就能保存搭配。");
   if (modeOf(look) === "origin") return notify("请先切到「试穿」，再保存搭配。");
-  const title = look.layers
-    .map((l) => l.name)
-    .join(" + ")
-    .slice(0, 40);
-  modal(
-    "保存到搭配簿",
-    `<div class="savepreview">${picture(look)}<div>
-    <span class="kindline">${caption(look)} · ${look.layers.length} 件</span><p>${e(title)}</p></div></div>
-    <div class="field"><label for="outfit-name">这套叫什么</label><input id="outfit-name" maxlength="40" value="${e(title)}"></div>
-    <div class="field"><label for="outfit-date">穿搭日期</label><input id="outfit-date" type="date" value="${dateKey()}"></div>
-    <div class="field"><label for="outfit-note">备注</label><textarea id="outfit-note" maxlength="160" placeholder="例如，周五出门，换双平底鞋"></textarea></div>`,
-    button("dismiss", "", "取消", "outline") + button("do-save", "ok", "保存搭配", "primary"),
-  );
+  Planner.show();
 }
-async function doSave() {
-  const look = current();
-  S.saved.unshift({
-    ...look,
-    id: M.uid(),
-    title: limit($("#outfit-name").value, 40) || "我的搭配",
-    date: $("#outfit-date").value || dateKey(),
-    note: limit($("#outfit-note").value, 160),
-  });
-  dismiss();
-  if (await persist()) notify("已保存到搭配簿，可以继续换下一件。");
+async function doSave(){
+  return Planner.save();
 }
 function full(look, id = "") {
   const isSaved = !!id;
   modal(
     isSaved ? look.title : "放大查看",
     `<div class="fullview"><div class="showpic">${picture(look)}<span class="badge">${caption(look)}</span></div>
-    <div class="lookinfo">${look.date ? "<p>" + e(look.date) + "</p>" : ""}${look.note ? "<p>" + e(look.note) + "</p>" : ""}<h3>${look.layers.length ? "这身搭配" : "原图"}</h3>
+    <div class="lookinfo">${isSaved?'<div class="plan-tools">'+button("plan-edit","edit","编辑","outline",id)+button("plan-copy","calendar","再安排一天","outline",id)+(look.layers.length?button("exchange","share","互传","outline",id):"")+'</div>':""}${look.date ? "<p>" + e(look.date) + "</p>" : ""}${look.note ? "<p>" + e(look.note) + "</p>" : ""}<h3>${look.layers.length ? "这身搭配" : "原图"}</h3>
     ${look.layers.map((l) => `<div><img src="${preview(l.src)}" alt=""><span>${e(l.name)}</span></div>`).join("")}
     <p>${modeOf(look) === "result" ? "试穿图用于搭配参考，版型、颜色和细节请以单品原图为准。" : modeOf(look) === "mix" ? "手动拼搭用于对照配色和相对位置。" : ""}</p></div></div>`,
     (isSaved ? button("delete-look", "trash", "删除", "redtext", id) : "") +
@@ -9333,7 +10419,7 @@ function settings() {
   modal(
     "设置与备份",
     '<div class="settings">' +
-      (!installed ? installGuide() : "") +
+      mobileSettings(installed) +
       "<h3>我的衣橱</h3><p>这部手机有 " +
       S.basket.length +
       " 件个人单品、" +
@@ -9355,7 +10441,7 @@ function settings() {
       "</p>" +
       button("privacy", "trash", "清除人像、身形及试穿结果", "redtext") +
       button("erase-all", "trash", "清空此处的衣橱和搭配", "redtext") +
-      '<div class="about">饭饭 ootd · 手机版 3.2.0<br>基于 hwl931674931 的饭饭ootd · AGPL-3.0<br>' +
+      '<div class="about">饭饭 ootd · 手机版 3.3.0<br>基于 hwl931674931 的饭饭ootd · AGPL-3.0<br>' +
       button("credits", "book", "开源说明与源码", "textlink") +
       "</div></div>",
     "",
@@ -9451,6 +10537,9 @@ async function act(a, id, target) {
   const g = item(id),
     layer = chosen(id),
     saved = S.saved.find((r) => r.id === id);
+  if(a==="exchange"||a==="open-exchange"||a.startsWith("mix-"))return Exchange.action(a,id,saved);
+  if(a==="book-mode"||a.startsWith("plan-"))return Planner.action(a,id);
+  if(a==="ideas"||a.startsWith("idea-")||a==="discover-style")return Ideas.action(a,id);
   if (a === "orders" || a.startsWith("order-")) return orderAction(a, id, target);
   if (a === "poses" || a === "pose-set" || a.startsWith("body-")) return BodyForm.action(a, id, target);
   if (["save", "compare", "full", "pin"].includes(a) || (a === "download" && !saved)) {
@@ -9620,7 +10709,12 @@ async function act(a, id, target) {
       render();
       $("#grid").scrollTop = 0;
       return;
+    case "closet-tone":
+    case "closet-view":return Wardrobe.action(a,id);
+    case "closet-source":
+      kind=kind===id?"all":id;render();return;
     case "reset-filter":
+      Wardrobe.reset();
       kind = "all";
       filter = "all";
       term = "";
@@ -9790,6 +10884,8 @@ async function act(a, id, target) {
     }
     case "home-hide":
       return dismissHomeHint();
+    case "check-update": return checkForUpdate();
+    case "apply-update": return applyUpdate();
     case "home-help":
       return homeHelp();
     case "copy-home":
@@ -10038,6 +11134,7 @@ document.addEventListener("keydown", (ev) => {
 });
 function incoming(file, files = [file]) {
   if (!file || working || confirmBox.open) return;
+  if (sheet.open && sheet.classList.contains("mixbox")) return Exchange.loadFile(file);
   if (orderFlow) return scanOrders(files).catch(problem);
   if (edit) return notify("请先保存或关闭当前单品，再添加下一件。");
   const to =
@@ -10088,5 +11185,6 @@ async function start() {
   render();
   document.body.dataset.ready = "1";
   initMobile();
+  Exchange.listen();
 }
 start().catch(problem);
